@@ -1193,7 +1193,7 @@ const ScreenAD03 = (() => {
   }
 
   function executeForceLogout(adminId, adminName) {
-    logAuditEvent('FORCE_LOGOUT_REVOKE_TOKENS', `admin_users (${adminId})`, `Revoked all active sessions for ${adminName} (account remains Active)`);
+    logAuditEvent('FORCE_LOGOUT_REVOKE_SESSIONS', `admin_users (${adminId})`, `Revoked all active sessions for ${adminName} (account remains Active)`);
     showToast('warning', 'Sessions Terminated', `All active sessions for ${adminName} have been revoked. Account remains Active.`);
     applyTableFilter();
   }
@@ -1680,7 +1680,7 @@ const ScreenAD03 = (() => {
       targetId = adminUsersList[existingIndex].id;
     }
 
-    logAuditEvent('ADMIN_INVITED', `admin_users (${targetId})`, `Sent Set Password invitation email via Supabase Auth to ${email} with role=${role}`);
+    logAuditEvent('ADMIN_INVITED', `admin_users (${targetId})`, `Sent Set Password invitation email via Better Auth + Amazon SES to ${email} with role=${role}`);
 
     showToast('success', 'Invitation Email Sent!', `Set Password link sent to ${email}. Operator invitation created successfully.`);
     
@@ -1708,7 +1708,7 @@ const ScreenAD03 = (() => {
           <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid var(--ez-outline-variant, var(--color-outline-variant)); padding:24px; background:var(--ez-surface, var(--color-surface)); flex-shrink:0;">
             <div>
               <h3 style="font-family:'Outfit', sans-serif; font-size:20px; font-weight:700; color:var(--ez-text, var(--color-on-surface)); margin:0; display:flex; align-items:center; gap:8px;">
-                ${getIcon('mail', 20)} Simulated Supabase Auth Email Notification
+                ${getIcon('mail', 20)} Simulated Better Auth / Amazon SES Email
               </h3>
               <p style="font-size:12px; color:var(--ez-text-secondary, var(--color-on-surface-variant)); margin:4px 0 0 0;">
                 Simulating Invitee (${adm.email}) receiving Set Password Link

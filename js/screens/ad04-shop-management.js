@@ -189,8 +189,7 @@ const ScreenAD04 = (() => {
       subscription_status: 'active',
       publishing_requirements: {
         business_hours: true,
-        valid_tables: true,
-        published_menus: false // Missing 1+ published menus! Triggers revert to approved (Prep) per BD §3.36 ① & §3.27.1
+        valid_tables: true // Menu 0 is allowed to start reception per BIZ-01 / BIZ-13
       },
       owner_id: 'own-003',
       owner_name: 'Ko Kyaw Zin',
@@ -332,7 +331,7 @@ const ScreenAD04 = (() => {
       total_bookings: 410, recent_30d_bookings: 18,
       status: 'active', plan: 'starter',
       subscription_status: 'active',
-      ended_on: '2026-07-25', // Past scheduled cancellation date -> Awaiting Cancellation processing badge per BD §3.36 ③
+      ended_on: '2026-07-31', // Past scheduled cancellation date (end of month) -> Awaiting Cancellation processing badge per BD §3.36 ③
       owner_id: 'own-008',
       owner_name: 'U Kyaw Myint',
       owner_email: 'kyawmyint@inlelotus.com',
@@ -345,7 +344,7 @@ const ScreenAD04 = (() => {
         { id:'su-801', usage_month:'2026-07', plan:'Starter', shop_count: 1, completed_visits: 18, quota_visits: 75, excess_visits: 0, base_amount: 30000, extra_shop_fee: 0, excess_amount: 0, total_amount: 30000, is_finalized: true }
       ],
       audit_log: [
-        { id:'al-012', action:'cancellation_scheduled', severity:'warning', desc:'Cancellation requested: ended_on set to 2026-07-25.', desc_mm:'စာချုပ်ပယ်ဖျက်ရန် တောင်းဆိုထားသည်- ပြီးဆုံးရက်ကို 2026-07-25 ဟု သတ်မှတ်ထားပါသည်။', operator:'Ko Aung (System Admin)', target_user:'kyawmyint@inlelotus.com', ts: daysAgo(5, 10, 0) }
+        { id:'al-012', action:'cancellation_scheduled', severity:'warning', desc:'Cancellation requested: ended_on set to 2026-07-31.', desc_mm:'စာချုပ်ပယ်ဖျက်ရန် တောင်းဆိုထားသည်- ပြီးဆုံးရက်ကို 2026-07-31 ဟု သတ်မှတ်ထားပါသည်။', operator:'Ko Aung (System Admin)', target_user:'kyawmyint@inlelotus.com', ts: daysAgo(5, 10, 0) }
       ]
     }
   ];
@@ -1035,11 +1034,10 @@ const ScreenAD04 = (() => {
   function resumeReception(shopId) {
     const shop = shops.find(s => s.id === shopId);
     if (!shop) return;
-    const reqs = shop.publishing_requirements || { business_hours: true, valid_tables: true, published_menus: true };
+    const reqs = shop.publishing_requirements || { business_hours: true, valid_tables: true };
     const unmet = [];
     if (!reqs.business_hours) unmet.push(t('Business Hours (At least 1 active row)', 'ဆိုင်ဖွင့်ချိန် (အနည်းဆုံး ၁ ကြောင်း ရှိရမည်)'));
     if (!reqs.valid_tables) unmet.push(t('Valid Tables (At least 1 active table)', 'အသုံးပြုနိုင်သော စားပွဲ (အနည်းဆုံး ၁ လုံး ရှိရမည်)'));
-    if (!reqs.published_menus) unmet.push(t('Published Menu (At least 1 active menu)', 'ထုတ်ပြန်ထားသော မီနူး (အနည်းဆုံး ၁ ခု ရှိရမည်)'));
 
     if (unmet.length === 0) {
       showReasonModal(

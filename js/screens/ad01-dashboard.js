@@ -906,7 +906,7 @@ const ScreenAD01 = (() => {
               ${t3(lang, 'System Health Summary', 'စနစ်ကျန်းမာရေးနှင့် လည်ပတ်မှုအခြေအနေ', 'システム稼働状況サマリー')}
             </h2>
             <div style="font-size:12.5px; color:var(--color-on-surface-variant); margin-top:4px;">
-              ${t3(lang, 'Overall service operational status and connectivity checks', 'အလုံးစုံအခြေအနေကို စစ်ဆေးခြင်းနှင့် ရောဂါရှာဖွေစစ်ဆေးခြင်း', '全体稼働ステータスおよび接続診断チェック')}
+              ${t3(lang, 'Overall service operational status and connectivity checks · Monitoring: Uptime Kuma (Pkg1 shows batch alert banner & overall status badge only)', 'အလုံးစုံအခြေအနေကို စစ်ဆေးခြင်း · Monitoring: Uptime Kuma (Pkg1 တွင် batch သတိပေးဘန်နာနှင့် ခြုံငုံအခြေအနေ badge သာ ပါဝင်သည်)', '全体稼働ステータスおよび接続診断チェック · 監視元: Uptime Kuma（Pkg1はバッチ警告バナーと全体バッジのみ）')}
             </div>
           </div>
 

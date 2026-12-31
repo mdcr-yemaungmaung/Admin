@@ -231,7 +231,7 @@ const ScreenAD07 = (() => {
             viewed_log_id: String(id),
             has_request_body: !!(targetLog && targetLog.request_body),
             action: 'view_log_detail',
-            audit_note: 'PDPA Section 24: Unmasked payload inspection logged.'
+            audit_note: 'PDPA Section 24: Masked payload summary inspection logged.'
           }
         };
         MockData.auditLogs.unshift(viewAuditLog);

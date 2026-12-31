@@ -216,18 +216,62 @@ const Components = (() => {
     setTimeout(() => { el.remove(); }, code || requestId ? 5200 : 3600);
   }
 
+  const ERROR_CODE_MESSAGES = {
+    AUTH_IP_NOT_ALLOWED: {
+      en: 'Access from an unpermitted IP network.',
+      mm: 'ခွင့်မပြုထားသော IP ကွန်ရက်မှ ဝင်ရောက်မှု ဖြစ်နေပါသည်။',
+      ja: '許可されていないネットワークからのアクセスです。'
+    },
+    AUTH_BOT_SUSPECTED: {
+      en: 'Verification expired or failed. Please retry ALTCHA check.',
+      mm: 'စစ်ဆေးမှု သက်တမ်းကုန် သို့မဟုတ် မအောင်မြင်ပါ။ ALTCHA ပြန်စစ်ပါ။',
+      ja: '認証が期限切れまたは失敗しました。ALTCHAを再実行してください。'
+    },
+    RESV_GUEST_RATE_LIMITED: {
+      en: 'Request limit reached. Please wait before trying again.',
+      mm: 'တောင်းဆိုခွင့် အကြိမ်ရေ ပြည့်သွားပါသည်။ ခေတ္တစောင့်ပြီးမှ ပြန်လုပ်ပါ။',
+      ja: 'リクエスト上限に達しました。しばらく待ってから再試行してください。'
+    },
+    RESV_LOOKUP_RATE_LIMITED: {
+      en: 'Lookup locked after 5 failed attempts for this booking number.',
+      mm: 'ဤ booking နံပါတ်အတွက် ၅ ကြိမ် မှားယွင်းသဖြင့် ရှာဖွေမှု ပိတ်ထားပါသည်။',
+      ja: '5回連続で確認に失敗したため、この予約番号の照会はロックされました。'
+    },
+    MIN_SYSTEM_ADMINS: {
+      en: 'At least 2 active System Admin accounts must remain enabled.',
+      mm: 'အသက်ဝင်နေသော System Admin အနည်းဆုံး ၂ ဦး ရှိနေရပါမည်။',
+      ja: '有効なSystem Adminを最低2名維持する必要があります。'
+    },
+    PLAN_RATE_IMMUTABLE: {
+      en: 'Past and current month rates are read-only.',
+      mm: 'ယခင်နှင့် လက်ရှိလ နှုန်းထားများကို ပြင်ဆင်၍ မရပါ။',
+      ja: '過去月・当月の料金レートは変更できません。'
+    },
+    SLUG_IMMUTABLE: {
+      en: 'Issued shop slug cannot be changed.',
+      mm: 'ထုတ်ပေးပြီးသား ဆိုင် slug ကို ပြောင်းလဲ၍ မရပါ။',
+      ja: '発行済みの店舗スラッグは変更できません。'
+    }
+  };
+
   function errorBanner(opts = {}) {
-    const { code = 'UNKNOWN_ERROR', message = '', messageMm = '', requestId = '' } = opts;
-    const isMm = typeof I18n !== 'undefined' && I18n.getLang && I18n.getLang() === 'mm';
-    const text = isMm && messageMm ? messageMm : message;
+    const { code = 'UNKNOWN_ERROR', message = '', messageMm = '', messageJa = '', requestId = '' } = opts;
+    const lang = (typeof I18n !== 'undefined' && I18n.getLang) ? I18n.getLang() : 'en';
+    const mapped = ERROR_CODE_MESSAGES[code] || {};
+    const text = lang === 'mm'
+      ? (messageMm || mapped.mm || message || mapped.en || code)
+      : lang === 'ja'
+        ? (messageJa || mapped.ja || message || mapped.en || code)
+        : (message || mapped.en || code);
     const rid = requestId || makeRequestId();
+    const ridLabel = lang === 'mm' ? 'အကူအညီရည်ညွှန်းနံပါတ်' : lang === 'ja' ? 'リクエストID' : 'Request ID';
     return `<div role="alert" style="background:var(--color-error-container,#fef2f2);border:1px solid var(--color-error,#dc2626);border-radius:10px;padding:12px 14px;display:flex;align-items:flex-start;gap:10px;font-family:Inter,sans-serif;font-size:13px;color:var(--color-on-error-container,#7f1d1d);">
       <span style="flex-shrink:0;margin-top:1px;color:var(--color-error,#dc2626);">${icon('alertCircle', 16)}</span>
       <div style="flex:1;min-width:0;">
         <div style="font-weight:600;line-height:1.4;">${text}</div>
         <div style="margin-top:4px;display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-family:'JetBrains Mono',monospace;font-size:11px;opacity:0.9;">
           <span style="background:rgba(255,255,255,0.7);padding:1px 6px;border-radius:4px;font-weight:700;">${code}</span>
-          <span>${isMm ? 'အကူအညီရည်ညွှန်းနံပါတ်' : 'Request ID'}: <strong>${rid}</strong></span>
+          <span>${ridLabel}: <strong>${rid}</strong></span>
         </div>
       </div>
     </div>`;

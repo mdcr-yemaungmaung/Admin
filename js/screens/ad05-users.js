@@ -2345,7 +2345,7 @@ const ScreenAD05 = (() => {
               ${lang === 'mm' ? 'စက်အားလုံးမှ ချက်ချင်းထွက်ခွာစေရန်' : 'Force Logout All Sessions'}
             </div>
             <div style="font-size:12px; color:var(--color-outline);">
-              ${lang === 'mm' ? 'လက်ရှိ Session များနှင့် Refresh Token များကို ချက်ချင်း ပယ်ဖျက်ပါမည်' : 'Revokes all active sessions and refresh tokens immediately'}
+              ${lang === 'mm' ? 'လက်ရှိ Auth Session များကို ချက်ချင်း ပိတ်ပါမည် (အကောင့် ဆက်လက်အသက်ဝင်နေမည်)' : 'Closes all active auth sessions immediately (account remains active)'}
             </div>
           </div>
         </div>
