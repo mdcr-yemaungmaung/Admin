@@ -58,6 +58,18 @@ const ScreenAD03 = (() => {
       preferred_lang: 'en',
       lastLogin: new Date(Date.now() - 43200 * 60000).toISOString(),
       createdAt: '2026-03-20'
+    },
+    {
+      id: 'adm-005',
+      name: 'Htet Aung',
+      email: 'htetaung@ezbooknow.com',
+      role: 'system_admin',
+      ip_whitelist: ['103.25.12.84'],
+      two_fa_status: 'enabled',
+      is_active: true,
+      preferred_lang: 'my',
+      lastLogin: new Date(Date.now() - 45 * 60000).toISOString(),
+      createdAt: '2026-01-18'
     }
   ];
 
@@ -205,9 +217,10 @@ const ScreenAD03 = (() => {
       if (filterState.role && filterState.role !== 'all') {
         if (adm.role !== filterState.role) return false;
       }
-      // 3. Status Filter ('active' vs 'suspended')
+      // 3. Status Filter ('active' excludes pending password/2FA setup, 'pending', 'suspended')
       if (filterState.status && filterState.status !== 'all') {
-        if (filterState.status === 'active' && !adm.is_active) return false;
+        if (filterState.status === 'active' && (!adm.is_active || adm.two_fa_status === 'pending')) return false;
+        if (filterState.status === 'pending' && (!adm.is_active || adm.two_fa_status !== 'pending')) return false;
         if (filterState.status === 'suspended' && adm.is_active) return false;
       }
       // 4. MFA Filter ('enabled' vs 'pending')
@@ -535,10 +548,12 @@ const ScreenAD03 = (() => {
         ? renderStatusBadge('info', 'shieldCheck', lang === 'mm' ? 'ဖွင့်ထားသည်' : 'Enabled', 'ad03-cell-nowrap')
         : renderStatusBadge('warning', 'clock', lang === 'mm' ? 'စောင့်ဆိုင်းဆဲ' : 'Pending', 'ad03-cell-nowrap');
 
-      // Read-Only Active/Suspended Status Badge (Unified .badge Pill)
-      const activeBadge = adm.is_active
-        ? renderStatusBadge('success', 'check', lang === 'mm' ? 'အသက်ဝင်' : 'Active', 'ad03-cell-nowrap')
-        : renderStatusBadge('warning', 'alertCircle', lang === 'mm' ? 'ဆိုင်းငံ့' : 'Suspended', 'ad03-cell-nowrap');
+      // Read-Only Status Badge (Pending password/2FA setup is excluded from Active per r262)
+      const activeBadge = !adm.is_active
+        ? renderStatusBadge('warning', 'alertCircle', lang === 'mm' ? 'ဆိုင်းငံ့' : 'Suspended', 'ad03-cell-nowrap')
+        : adm.two_fa_status === 'pending'
+          ? renderStatusBadge('info', 'clock', lang === 'mm' ? 'စောင့်ဆိုင်းဆဲ' : 'Pending', 'ad03-cell-nowrap')
+          : renderStatusBadge('success', 'check', lang === 'mm' ? 'အသက်ဝင်' : 'Active', 'ad03-cell-nowrap');
 
       // Role (Plain text per UI standard)
       const roleText = isSystemAdmin
@@ -623,10 +638,12 @@ const ScreenAD03 = (() => {
         ? renderStatusBadge('info', 'shieldCheck', lang === 'mm' ? 'ဖွင့်ထားသည်' : 'Enabled')
         : renderStatusBadge('warning', 'clock', lang === 'mm' ? 'စောင့်ဆိုင်းဆဲ' : 'Pending');
 
-      // Read-Only Active/Suspended Status Badge (Unified .badge Pill)
-      const activeBadge = adm.is_active
-        ? renderStatusBadge('success', 'check', lang === 'mm' ? 'အသက်ဝင်' : 'Active')
-        : renderStatusBadge('warning', 'alertCircle', lang === 'mm' ? 'ဆိုင်းငံ့' : 'Suspended');
+      // Read-Only Status Badge (Pending password/2FA setup is excluded from Active per r262)
+      const activeBadge = !adm.is_active
+        ? renderStatusBadge('warning', 'alertCircle', lang === 'mm' ? 'ဆိုင်းငံ့' : 'Suspended')
+        : adm.two_fa_status === 'pending'
+          ? renderStatusBadge('info', 'clock', lang === 'mm' ? 'စောင့်ဆိုင်းဆဲ' : 'Pending')
+          : renderStatusBadge('success', 'check', lang === 'mm' ? 'အသက်ဝင်' : 'Active');
 
       // Role (Plain text per UI standard)
       const roleText = isSystemAdmin
@@ -746,8 +763,9 @@ const ScreenAD03 = (() => {
     }
 
     const totalAdmins = adminUsersList.length;
-    const activeAdmins = adminUsersList.filter(a => a.is_active).length;
-    const suspendedAdmins = totalAdmins - activeAdmins;
+    const activeAdmins = adminUsersList.filter(a => a.is_active && a.two_fa_status === 'enabled').length;
+    const pendingAdmins = adminUsersList.filter(a => a.is_active && a.two_fa_status === 'pending').length;
+    const suspendedAdmins = adminUsersList.filter(a => !a.is_active).length;
     const enabled2FA = adminUsersList.filter(a => a.two_fa_status === 'enabled').length;
 
     const filteredUsers = getFilteredUsers();
@@ -792,7 +810,7 @@ const ScreenAD03 = (() => {
           </div>
           <div style="font-family:'Outfit', sans-serif; font-size:24px; font-weight:700; color:var(--ez-text, var(--color-on-surface));">${activeAdmins} ${lang === 'mm' ? 'ဦး အသက်ဝင်' : 'Active'}</div>
           <div style="font-size:12px; color:var(--ez-text-secondary, var(--color-on-surface-variant)); margin-top:6px;">
-            ${lang === 'mm' ? `အသက်ဝင်: ${activeAdmins} • ဆိုင်းငံ့: ${suspendedAdmins}` : `${activeAdmins} Active • ${suspendedAdmins} Suspended`}
+            ${lang === 'mm' ? `အသက်ဝင်: ${activeAdmins} • စောင့်ဆိုင်းဆဲ: ${pendingAdmins} • ဆိုင်းငံ့: ${suspendedAdmins}` : `${activeAdmins} Active • ${pendingAdmins} Pending • ${suspendedAdmins} Suspended`}
           </div>
         </div>
 
@@ -848,7 +866,8 @@ const ScreenAD03 = (() => {
               size: 'sm',
               options: [
                 { value: 'all', label: lang === 'mm' ? 'အခြေအနေ အားလုံး' : (I18n.t('operator_filter_status_all') || 'All Status') },
-                { value: 'active', label: lang === 'mm' ? 'ပုံမှန်' : (I18n.t('operator_filter_status_active') || 'Active') },
+                { value: 'active', label: lang === 'mm' ? 'အသက်ဝင်' : (I18n.t('operator_filter_status_active') || 'Active') },
+                { value: 'pending', label: lang === 'mm' ? 'စောင့်ဆိုင်းဆဲ' : 'Pending' },
                 { value: 'suspended', label: lang === 'mm' ? 'ဆိုင်းငံ့' : (I18n.t('operator_filter_status_suspended') || 'Suspended') }
               ],
               onChange: 'ScreenAD03.setStatusFilter(value)'
@@ -1132,11 +1151,38 @@ const ScreenAD03 = (() => {
     // Retained for compatibility; natural scrolling with CSS sticky docking handles scroll behavior
   }
 
-  // Force Logout / Revoke Sessions Function
+  // Helper: Active System Admin count (must keep >= 2 per r262 AD-03)
+  function getActiveSystemAdminCount() {
+    return adminUsersList.filter(a => a.role === 'system_admin' && a.is_active && a.two_fa_status === 'enabled').length;
+  }
+
+  function wouldViolateMinSysAdmins(adm) {
+    return Boolean(adm && adm.role === 'system_admin' && adm.is_active && adm.two_fa_status === 'enabled' && getActiveSystemAdminCount() <= 2);
+  }
+
+  function showMinSysAdminBlockedToast(actionLabel) {
+    const lang = typeof I18n !== 'undefined' && I18n.getLang ? I18n.getLang() : 'en';
+    const msg = lang === 'mm'
+      ? `အသက်ဝင်နေသော System Admin အနည်းဆုံး ၂ ဦး ရှိနေရပါမည်။ ဤ ${actionLabel} လုပ်ဆောင်ချက်ကြောင့် ၂ ဦးအောက် လျော့ကျသွားမည်ဖြစ်၍ တားမြစ်ထားပါသည်။`
+      : `Cannot ${actionLabel}: at least 2 active System Admin accounts must remain enabled at all times.`;
+    if (typeof Components !== 'undefined' && typeof Components.toast === 'function') {
+      Components.toast({
+        type: 'error',
+        code: 'MIN_SYSTEM_ADMINS',
+        requestId: Components.makeRequestId ? Components.makeRequestId() : 'req-min-adm',
+        title: lang === 'mm' ? 'အနည်းဆုံး Admin ကန့်သတ်ချက်' : 'Minimum 2 System Admins Required',
+        message: msg
+      });
+    } else {
+      showToast('error', 'Minimum 2 System Admins Required', msg);
+    }
+  }
+
+  // Force Logout / Revoke Sessions Function (revokes sessions, keeps account Active)
   function forceLogoutSessions(adminId, adminName) {
     const confirmHtml = Components.confirmModal(
       `${getIcon('alertCircle', 18)} Force Logout Confirmation`,
-      `Are you sure you want to terminate all active login sessions for "<strong>${adminName}</strong>"?<br><br>This will immediately log them out across all browsers and devices.`,
+      `Are you sure you want to terminate all active login sessions for "<strong>${adminName}</strong>"?<br><br>All active browser/device sessions will be revoked immediately. The account status remains <strong>Active</strong>.`,
       `ScreenAD03.executeForceLogout('${adminId}', '${adminName}')`,
       `${getIcon('logout', 14)} Force Logout`,
       true
@@ -1147,8 +1193,8 @@ const ScreenAD03 = (() => {
   }
 
   function executeForceLogout(adminId, adminName) {
-    logAuditEvent('FORCE_LOGOUT_REVOKE_TOKENS', `admin_users (${adminId})`, `Revoked all active sessions for ${adminName}`);
-    showToast('warning', 'Sessions Terminated', `All active sessions for ${adminName} have been signed out immediately.`);
+    logAuditEvent('FORCE_LOGOUT_REVOKE_TOKENS', `admin_users (${adminId})`, `Revoked all active sessions for ${adminName} (account remains Active)`);
+    showToast('warning', 'Sessions Terminated', `All active sessions for ${adminName} have been revoked. Account remains Active.`);
     applyTableFilter();
   }
 
@@ -1159,6 +1205,10 @@ const ScreenAD03 = (() => {
     if (!adm) return;
 
     if (adm.is_active) {
+      if (wouldViolateMinSysAdmins(adm)) {
+        showMinSysAdminBlockedToast('suspend');
+        return;
+      }
       const confirmHtml = Components.confirmModal(
         `${getIcon('alertTriangle', 18)} Suspend Administrator`,
         `Are you sure you want to suspend administrator "<strong>${adm.name}</strong>" (${adm.email})?<br><br>Their active sessions will be terminated immediately, and they will not be able to log in until reactivated.`,
@@ -1178,6 +1228,10 @@ const ScreenAD03 = (() => {
     const idx = findAdminIndex(idOrIdx);
     const adm = adminUsersList[idx];
     if (adm) {
+      if (adm.is_active && wouldViolateMinSysAdmins(adm)) {
+        showMinSysAdminBlockedToast('suspend');
+        return;
+      }
       adm.is_active = !adm.is_active;
       
       if (!adm.is_active) {
@@ -1201,6 +1255,10 @@ const ScreenAD03 = (() => {
     const idx = findAdminIndex(idOrIdx);
     const adm = adminUsersList[idx];
     if (!adm) return;
+    if (wouldViolateMinSysAdmins(adm)) {
+      showMinSysAdminBlockedToast('delete');
+      return;
+    }
     const confirmHtml = Components.confirmModal(
       `${getIcon('trash', 18)} Delete Admin Account`,
       `Are you sure you want to delete admin account "<strong>${adm.name}</strong>" (${adm.email})?<br><br>This account will be permanently deactivated and removed from active operations.`,
@@ -1217,6 +1275,10 @@ const ScreenAD03 = (() => {
     const idx = findAdminIndex(idOrIdx);
     const adm = adminUsersList[idx];
     if (!adm) return;
+    if (wouldViolateMinSysAdmins(adm)) {
+      showMinSysAdminBlockedToast('delete');
+      return;
+    }
     adminUsersList.splice(idx, 1);
     logAuditEvent('delete_admin', `admin_users (${adm.id})`, `Soft-deleted admin account ${adm.name}`);
     showToast('success', 'Account Deleted', `Admin account ${adm.name} removed.`);
@@ -1228,6 +1290,7 @@ const ScreenAD03 = (() => {
 
   function showEditRoleModal(idOrIdx) {
     closeRowActionMenu();
+    const lang = typeof I18n !== 'undefined' && I18n.getLang ? I18n.getLang() : 'en';
     const idx = findAdminIndex(idOrIdx);
     const adm = adminUsersList[idx];
     if (!adm) return;
@@ -1241,8 +1304,7 @@ const ScreenAD03 = (() => {
     selectedRoleInModal = adm.role || 'operator';
 
     const isCurrentSysAdmin = adm.role === 'system_admin';
-    const sysAdminCount = adminUsersList.filter(a => a.role === 'system_admin').length;
-    const isOnlySysAdmin = isCurrentSysAdmin && sysAdminCount <= 1;
+    const isOnlySysAdmin = wouldViolateMinSysAdmins(adm);
 
     const initials = (adm.name || 'Admin')
       .split(' ')
@@ -1361,7 +1423,7 @@ const ScreenAD03 = (() => {
                   </div>
                   ${isOnlySysAdmin ? `
                     <div style="margin-top:6px; font-size:11.5px; font-weight:600; color:var(--ez-error, var(--color-error)); display:flex; align-items:center; gap:4px;">
-                      ${getIcon('alertCircle', 13)} ${I18n.t('operator_role_cant_demote_last_admin') || 'Cannot demote the only remaining System Admin.'}
+                      ${getIcon('alertCircle', 13)} ${lang === 'mm' ? 'အသက်ဝင်နေသော System Admin အနည်းဆုံး ၂ ဦး ရှိရမည်ဖြစ်၍ ရာထူးလျှော့၍ မရပါ။' : 'Cannot demote: minimum 2 active System Admins required.'}
                     </div>
                   ` : ''}
                 </div>
@@ -1452,9 +1514,8 @@ const ScreenAD03 = (() => {
     }
 
     if (oldRole === 'system_admin' && newRole === 'operator') {
-      const sysAdminCount = adminUsersList.filter(a => a.role === 'system_admin').length;
-      if (sysAdminCount <= 1) {
-        showToast('error', 'Demotion Blocked', I18n.t('operator_role_cant_demote_last_admin') || 'Cannot demote the only remaining System Admin.');
+      if (wouldViolateMinSysAdmins(adm)) {
+        showMinSysAdminBlockedToast('demote');
         return;
       }
     }

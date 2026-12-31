@@ -1634,6 +1634,41 @@ const ScreenAD07 = (() => {
     return displayName || formatTargetTypeLabel(log.target_type);
   }
 
+  function maskSensitivePayload(val, keyName = '') {
+    const k = String(keyName || '').toLowerCase();
+    const sensitiveKeyRe = /(password|passwd|secret|token|api[_-]?key|authorization|cookie|otp|pin|card)/i;
+    const contactKeyRe = /(phone|mobile|tel|email|mail|guest_name|customer_name)/i;
+    if (val === null || val === undefined) return val;
+    if (typeof val === 'string') {
+      if (sensitiveKeyRe.test(k)) return '***REDACTED***';
+      if (contactKeyRe.test(k)) return maskPersonalInfoString(val);
+      if (val.includes('@') && /\S+@\S+\.\S+/.test(val)) return maskPersonalInfoString(val);
+      if (/^\+?\d[\d\s-]{6,}\d$/.test(val.trim())) return maskPersonalInfoString(val);
+      return val;
+    }
+    if (Array.isArray(val)) return val.map(item => maskSensitivePayload(item, keyName));
+    if (typeof val === 'object') {
+      const out = {};
+      Object.keys(val).forEach(prop => {
+        out[prop] = maskSensitivePayload(val[prop], prop);
+      });
+      return out;
+    }
+    return val;
+  }
+
+  function copyMaskedJson(logId) {
+    const target = (MockData.auditLogs || []).find(l => l.id === logId);
+    const masked = maskSensitivePayload((target && target.request_body) || {});
+    const text = JSON.stringify(masked, null, 2);
+    if (typeof navigator !== 'undefined' && navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).catch(() => {});
+    }
+    if (typeof showToast === 'function') {
+      showToast('info', 'Copied', 'Masked JSON payload copied to clipboard.');
+    }
+  }
+
   function formatPrettyJson(obj) {
     if (!obj) return '<span style="color:var(--ez-text-muted, var(--color-outline));">(Empty JSON Payload)</span>';
     try {
@@ -1691,14 +1726,23 @@ const ScreenAD07 = (() => {
       target: 'Operation Logs CSV Export (RPT-07)',
       timestamp: new Date().toISOString(),
       request_body: {
+        actor_id: currentAdminRole === 'system_admin' ? 'admin-1' : 'op-1',
         view_mode: viewMode,
         quick_view: activeQuickView,
         from: fromDate,
         to: toDate,
+        filter_masked: {
+          search_query: searchQuery ? maskPersonalInfoString(searchQuery) : null,
+          actor_type: actorTypeFilter,
+          severity: severityFilter,
+          action: actionFilter,
+          shop_id: shopIdSearch || null,
+          user_key: userIdSearch ? maskPersonalInfoString(userIdSearch) : null
+        },
         include_request_body: currentAdminRole === 'system_admin' && exportIncludeRequestBody,
         role_restricted_payload: !(currentAdminRole === 'system_admin' && exportIncludeRequestBody),
         operator_role: currentAdminRole,
-        audit_note: 'Audit the Auditor: CSV export logged per PDPA security policy.'
+        audit_note: 'Audit the Auditor: CSV export logged with actor_id and masked filters per PDPA policy.'
       }
     };
     if (MockData.auditLogs) {
@@ -3393,6 +3437,9 @@ const ScreenAD07 = (() => {
                     ? ((typeof I18n !== 'undefined' && I18n.t('audit_actor_guest')) || (lang === 'ja' ? 'ゲスト' : lang === 'mm' ? 'ဧည့်သည်' : 'Guest'))
                     : `${(selectedLog.actor_type === 'system' || (!selectedLog.actor_name && !selectedLog.operator)) ? (isMm ? 'စနစ်' : lang === 'ja' ? 'システム' : 'System') : (selectedLog.actor_name || selectedLog.operator)} (${formatActorTypeLabel(selectedLog.actor_type)})`}
                 </div>
+                <div style="margin-top:2px; font-size:11px; font-family:monospace; color:var(--ez-text-secondary);">
+                  ${isMm ? 'လုပ်ဆောင်သူ ID' : 'Actor ID'}: <code>${selectedLog.actor_id || '—'}</code>
+                </div>
               </div>
               <div>
                 <span style="font-size:11px; font-weight:600; color:var(--ez-text-secondary); text-transform:uppercase;">${isMm ? 'အမျိုးအစားနှင့် လုပ်ဆောင်ချက်:' : lang === 'ja' ? 'カテゴリ・操作:' : 'Category &amp; Action:'}</span>
@@ -3453,22 +3500,36 @@ const ScreenAD07 = (() => {
               </div>
             </div>
 
-            <!-- JSON Payload View (PERM-003: system_admin only per BD §3.31 ⑤/⑦) -->
+            <!-- JSON Payload View (Masked summary per r262 AD-07; PERM-003 system_admin only) -->
             <div>
               ${currentAdminRole === 'system_admin' ? `
-                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
-                  <span style="font-size:12px; font-weight:700; color:var(--ez-text-primary);">request_body (JSONB Payload)</span>
-                  <button class="ad08-btn" style="height:26px; padding:0 8px; font-size:11px;" onclick="navigator.clipboard.writeText(JSON.stringify(${JSON.stringify(selectedLog.request_body || {})}, null, 2)); if(typeof showToast==='function') showToast('info', 'Copied', 'JSON payload copied to clipboard');">
-                    ${getIcon('copy', 12)} Copy JSON
+                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px; gap:8px; flex-wrap:wrap;">
+                  <span style="font-size:12px; font-weight:700; color:var(--ez-text-primary); display:inline-flex; align-items:center; gap:6px;">
+                    <span>request_body (${isMm ? 'ဖုံးကွယ်ထားသော အနှစ်ချုပ်' : 'Masked JSON Summary'})</span>
+                    <span style="font-size:10px; font-weight:700; padding:1px 6px; border-radius:4px; background:var(--ez-warning-container, #fef3c7); color:#92400e;">${isMm ? 'PII ဖုံးကွယ်ပြီး' : 'Masked'}</span>
+                  </span>
+                  <button class="ad08-btn" style="height:26px; padding:0 8px; font-size:11px;" onclick="ScreenAD07.copyMaskedJson('${selectedLog.id}')">
+                    ${getIcon('copy', 12)} Copy Masked JSON
                   </button>
                 </div>
-                <div class="ad08-json-viewer">${formatPrettyJson(selectedLog.request_body)}</div>
+                <div class="ad08-json-viewer">${formatPrettyJson(maskSensitivePayload(selectedLog.request_body))}</div>
               ` : `
                 <div style="display:flex; align-items:center; gap:8px; padding:12px 14px; border-radius:8px; background:var(--ez-surface-container-low); border:1px solid var(--ez-outline-variant); color:var(--ez-text-secondary); font-size:12px;">
                   ${getIcon('lock', 14)}
                   <span>${lang === 'ja' ? '詳細なペイロード（request_body）の閲覧は System Admin 権限が必要です。' : isMm ? 'အသေးစိတ် Payload (request_body) ကြည့်ရှုရန် System Admin ခွင့်ပြုချက် လိုအပ်ပါသည်။' : 'Detailed request_body / error payload inspection is restricted to System Administrators.'}</span>
                 </div>
               `}
+            </div>
+
+            <!-- Archive & Retention Policy Note (r262 AD-07: Private DigitalOcean Spaces Parquet 3-year) -->
+            <div style="display:flex; align-items:flex-start; gap:8px; padding:10px 12px; border-radius:8px; background:var(--ez-surface-container-low); border:1px solid var(--ez-outline-variant); color:var(--ez-text-secondary); font-size:11.5px; line-height:1.5;">
+              ${getIcon('database', 14)}
+              <div>
+                <strong style="color:var(--ez-text-primary);">${isMm ? 'မှတ်တမ်း သိမ်းဆည်းမှု မူဝါဒ' : 'Archive & Retention Policy'}:</strong>
+                ${isMm
+                  ? 'လတ်တလော ရက် ၉၀ အား ရှာဖွေနိုင်သော DB တွင် ထားရှိပြီး ထို့ထက်ကျော်လွန်သော မှတ်တမ်းများကို <strong>Private DigitalOcean Spaces (Parquet)</strong> တွင် <strong>၃ နှစ်</strong> သိမ်းဆည်းပါသည်။'
+                  : 'Recent <strong>90 days</strong> remain searchable in PostgreSQL partitions. Older logs are archived to <strong>Private DigitalOcean Spaces (Parquet)</strong> for <strong>3-year retention</strong>.'}
+              </div>
             </div>
 
           </div>
@@ -4138,6 +4199,7 @@ const ScreenAD07 = (() => {
     },
     getAdminRole: () => currentAdminRole,
     executeAsyncCsvExport,
+    copyMaskedJson,
     demoStates
   };
 })();

@@ -97,6 +97,18 @@ const ScreenAD04 = (() => {
   }
 
   // ── Mock Data (Aligned with DB schema: shops, owners, subscriptions, subscription_usages) ──
+  const deletedSlugs = ['old-bistro-yangon', 'sunset-cafe-archive'];
+  const shopContactCases = [
+    { id: 'CASE-401', shop_id: 'shop-004', shop_name: 'Spice Route', booking_ref: 'RES-88102', channel: 'Phone', source: 'Escalated from Shop (S-09)', reason: 'Email missing', status: 'pending', updated_at: '2026-07-20' },
+    { id: 'CASE-402', shop_id: 'shop-004', shop_name: 'Spice Route', booking_ref: 'RES-88119', channel: 'Phone', source: 'Escalated from Shop (S-09)', reason: 'Email bounced (550)', status: 'pending', updated_at: '2026-07-20' },
+    { id: 'CASE-403', shop_id: 'shop-003', shop_name: 'Sakura Garden', booking_ref: 'RES-88205', channel: 'Phone', source: 'Shop Handled (S-09)', reason: 'Email missing', status: 'resolved', updated_at: '2026-07-18' },
+    { id: 'CASE-404', shop_id: 'shop-001', shop_name: 'The Glass Pavilion', booking_ref: 'RES-88341', channel: 'Phone', source: 'Escalated from Shop (S-09)', reason: 'Email delivery failed', status: 'pending', updated_at: '2026-07-21' }
+  ];
+  const pendingBillingReviews = [
+    { id: 'REV-101', owner_id: 'own-002', shop_name: 'Golden Mandalay', month: '2026-07', type: 'late_synced_visit', visits: 3, estimated_mmk: 1050, reason: 'Arrived after 2026-07-08 BAT-12 finalization', status: 'pending_review' },
+    { id: 'REV-102', owner_id: 'own-001', shop_name: 'The Glass Pavilion', month: '2026-06', type: 'deferred_start_month', visits: 12, estimated_mmk: 4200, reason: 'Paid start-month quota/overage allocation pending decision', status: 'pending_review' }
+  ];
+
   let shops = [
     {
       id: 'shop-001', name: 'The Glass Pavilion',
@@ -549,6 +561,24 @@ const ScreenAD04 = (() => {
       const baseFee = spec.base || 0;
       const estimatedBill = baseFee + extraShopFee;
 
+      const defaultPeriods = (() => {
+        if (Array.isArray(rep.subscription_plan_periods) && rep.subscription_plan_periods.length) {
+          return rep.subscription_plan_periods;
+        }
+        const rows = [];
+        if (plan === 'standard') {
+          rows.push({ period_start: rep.registered_at || '2026-01-15', period_end: '2026-03-15', plan: 'trial', status: 'past', note: '60-day trial period' });
+          rows.push({ period_start: '2026-03-16', period_end: '2026-06-30', plan: 'starter', status: 'past', note: 'Initial paid tier' });
+          rows.push({ period_start: '2026-07-01', period_end: rep.ended_on || null, plan: 'standard', status: 'current', note: 'Active tier' });
+        } else if (plan === 'starter') {
+          rows.push({ period_start: rep.registered_at || '2026-02-10', period_end: '2026-04-10', plan: 'trial', status: 'past', note: '60-day trial period' });
+          rows.push({ period_start: '2026-04-11', period_end: rep.ended_on || null, plan: 'starter', status: curSubStatus === 'cancelled' ? 'past' : 'current', note: curSubStatus === 'cancelled' ? 'Ended upon cancellation' : 'Active tier' });
+        } else {
+          rows.push({ period_start: rep.registered_at || '2026-07-01', period_end: rep.trial_ends_on || '2026-09-02', plan: 'trial', status: curSubStatus === 'trial_ended' ? 'past' : 'current', note: '60-day trial evaluation' });
+        }
+        return rows;
+      })();
+
       return {
         owner_id: oId,
         owner_name: rep.owner_name,
@@ -570,6 +600,7 @@ const ScreenAD04 = (() => {
         upgrade_reason: getLang() === 'mm' ? (rep.upgrade_suggested_reason_mm || rep.upgrade_suggested_reason || '') : (rep.upgrade_suggested_reason || ''),
         registered_at: rep.registered_at,
         subscription_usages: rep.subscription_usages || [],
+        subscription_plan_periods: defaultPeriods,
         accounts: rep.accounts || []
       };
     });
@@ -763,8 +794,22 @@ const ScreenAD04 = (() => {
       t(`Force Logout: ${email}`, `အတင်းအကျပ် ထွက်ခိုင်းမည်: ${email}`),
       t('e.g. Lost device, shared terminal logout, security policy violation...', 'ဥပမာ- စက်ပစ္စည်း ပျောက်ဆုံးခြင်း၊ ဘုံသုံးကွန်ပျူတာမှ မထွက်ဘဲ ထားခဲ့ခြင်း၊ လုံခြုံရေးစည်းကမ်း ချိုးဖောက်ခြင်း...'),
       reason => {
-        logAudit(shopId, 'force_logout', `All active sessions revoked for ${email} — ${reason}`, 'warning', email);
-        showToast('warning', t('Sessions Revoked', 'ဝင်ရောက်မှုအားလုံး ရပ်ဆိုင်းပြီး'), getLang() === 'mm' ? `${email} အတွက် ဝင်ရောက်နေသည့် session အားလုံးကို ရပ်ဆိုင်းလိုက်ပါပြီ (အကြောင်းပြချက်: ${reason})။` : `All auth sessions for ${email} terminated (${reason}).`);
+        const shop = shops.find(s => s.id === shopId);
+        const acc = shop?.accounts?.find(a => a.email === email);
+        if (acc) {
+          acc.session_revoked = true;
+          acc.session_revoked_at = new Date().toISOString();
+        }
+        const statusLabel = acc ? acc.status : 'active';
+        logAudit(shopId, 'force_logout', `All active sessions revoked for ${email} (account status remains ${statusLabel}) — ${reason}`, 'warning', email);
+        showToast(
+          'warning',
+          t('Sessions Revoked', 'ဝင်ရောက်မှုအားလုံး ရပ်ဆိုင်းပြီး'),
+          getLang() === 'mm'
+            ? `${email} အတွက် session အားလုံး ပိတ်လိုက်ပါပြီ။ အကောင့်အခြေအနေမှာ (${statusLabel}) အတိုင်း ဆက်ရှိနေပါသည်။`
+            : `All sessions revoked for ${email}. Account status remains "${statusLabel}".`
+        );
+        refreshViews(shop?.owner_id);
       }
     );
   }
@@ -1048,24 +1093,40 @@ const ScreenAD04 = (() => {
         <div style="margin-bottom:16px;">
           <label style="font-size:12px;font-weight:700;letter-spacing:0.05em;color:var(--color-on-surface-variant);display:block;margin-bottom:8px;text-transform:uppercase;">${t('Future Reservations Handling', 'အနာဂတ် ကြိုတင်မှာယူမှုများ ကိုင်တွယ်ပုံ')}</label>
           <div style="display:flex;flex-direction:column;gap:8px;">
-            <label style="border:1px solid var(--color-outline-variant);border-radius:8px;padding:12px;cursor:pointer;display:flex;align-items:center;gap:10px;background:var(--color-bg);">
-              <input type="radio" name="closure-disp" value="cancel_notify" checked>
-              <div style="font-size:13px;font-weight:600;color:var(--color-on-surface);">${t('Batch Cancel &amp; Notify Customers', 'အစုလိုက်ပယ်ဖျက်ပြီး ဧည့်သည်များထံ အကြောင်းကြားမည်')}</div>
+            <label style="border:1px solid var(--color-outline-variant);border-radius:8px;padding:12px;cursor:pointer;display:flex;align-items:flex-start;gap:10px;background:var(--color-bg);">
+              <input type="radio" name="closure-disp" value="cancel_notify" checked style="margin-top:3px;">
+              <div style="flex:1;">
+                <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+                  <span style="font-size:13px;font-weight:600;color:var(--color-on-surface);">${t('Bulk Cancel &amp; Notify Customers', 'အစုလိုက်ပယ်ဖျက်ပြီး ဧည့်သည်များထံ အကြောင်းကြားမည်')}</span>
+                  <span style="font-size:11px;font-weight:700;font-family:monospace;padding:2px 8px;border-radius:9999px;background:var(--color-error-container);color:var(--color-error);">shop_closed</span>
+                </div>
+                <div style="font-size:11.5px;color:var(--color-on-surface-variant);margin-top:3px;">
+                  ${t('14 future bookings will be cancelled. Customers receive notification type: shop_closed (email / in-app).', 'အနာဂတ်ဘွတ်ကင် ၁၄ ခုကို အစုလိုက် ပယ်ဖျက်ပါမည်။ ဖောက်သည်ထံ အကြောင်းကြားအမျိုးအစား: shop_closed (email / in-app) ပို့ပါမည်။')}
+                </div>
+              </div>
             </label>
-            <label style="border:1px solid var(--color-outline-variant);border-radius:8px;padding:12px;cursor:pointer;display:flex;align-items:center;gap:10px;background:var(--color-surface);">
-              <input type="radio" name="closure-disp" value="retain_shop">
-              <div style="font-size:13px;font-weight:600;color:var(--color-on-surface);">${t('Retain for Manual Restaurant Handling', 'ဆိုင်မှ ကိုယ်တိုင်စီမံရန် ဆက်လက်ထားရှိမည်')}</div>
+            <label style="border:1px solid var(--color-outline-variant);border-radius:8px;padding:12px;cursor:pointer;display:flex;align-items:flex-start;gap:10px;background:var(--color-surface);">
+              <input type="radio" name="closure-disp" value="retain_shop" style="margin-top:3px;">
+              <div style="flex:1;">
+                <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+                  <span style="font-size:13px;font-weight:600;color:var(--color-on-surface);">${t('Retain for Manual Shop Handling', 'ဆိုင်မှ ကိုယ်တိုင်စီမံရန် ဆက်လက်ထားရှိမည်')}</span>
+                  <span style="font-size:11px;font-weight:700;font-family:monospace;padding:2px 8px;border-radius:9999px;background:var(--color-warning-container);color:var(--color-warning);">shop_unavailable</span>
+                </div>
+                <div style="font-size:11.5px;color:var(--color-on-surface-variant);margin-top:3px;">
+                  ${t('14 future bookings remain retained (no auto-cancel). Customers receive notification type: shop_unavailable.', 'အနာဂတ်ဘွတ်ကင် ၁၄ ခုကို ဆက်ထိန်းထားပါမည် (အလိုအလျောက် မပယ်ဖျက်ပါ)။ အကြောင်းကြားအမျိုးအစား: shop_unavailable ပို့ပါမည်။')}
+                </div>
+              </div>
             </label>
           </div>
         </div>
 
-        <div style="background:var(--color-warning-container);border:1px solid var(--color-warning-container);border-radius:8px;padding:12px 14px;margin-bottom:16px;display:flex;align-items:center;justify-content:space-between;gap:10px;">
-          <div style="display:flex;align-items:center;gap:8px;">
+        <div style="background:var(--color-warning-container);border:1px solid var(--color-warning-container);border-radius:8px;padding:12px 14px;margin-bottom:16px;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
+          <div style="display:flex;align-items:center;gap:8px;flex:1;min-width:200px;">
             <span style="color:var(--color-warning);">${getIcon('phone', 16)}</span>
-            <span style="font-size:12.5px;color:var(--color-warning);">${t('4 bookings lack email (telephone contact required)', 'ဘွတ်ကင် ၄ ခုတွင် အီးမေးလ်မရှိပါ (ဖုန်းဖြင့် ဆက်သွယ်ရန် လိုအပ်သည်)')}</span>
+            <span style="font-size:12px;color:var(--color-warning);">${t('No personal-data CSV export. Unreachable guests route to S-09 shop contact cases, then escalate to AD-04.', 'ကိုယ်ရေးအချက်အလက် CSV မထုတ်ပါ။ Email မရှိ/မရောက်ပါက S-09 ဆိုင်ဆက်သွယ်မှုအမှုမှတစ်ဆင့် AD-04 သို့ လွှဲလာပါသည်။')}</span>
           </div>
-          <button type="button" onclick="ScreenAD04.exportUnnotifiedGuestsCsv('${shop.id}')" style="font-size:12px;font-weight:600;background:var(--color-surface);color:var(--color-warning);border:1px solid var(--color-warning-container);border-radius:6px;padding:6px 10px;cursor:pointer;display:inline-flex;align-items:center;gap:4px;">
-            ${getIcon('download', 12)} ${t('Unnotified List (CSV)', 'အကြောင်းမကြားရသေးစာရင်း (CSV)')}
+          <button type="button" onclick="ScreenAD04.showContactCasesModal('${shop.id}')" style="font-size:12px;font-weight:600;background:var(--color-surface);color:var(--color-warning);border:1px solid var(--color-warning-container);border-radius:6px;padding:6px 10px;cursor:pointer;display:inline-flex;align-items:center;gap:4px;">
+            ${getIcon('phone', 12)} ${t('View Contact Cases', 'ဆက်သွယ်မှုအမှုများ ကြည့်မည်')}
           </button>
         </div>
 
@@ -1090,19 +1151,72 @@ const ScreenAD04 = (() => {
         return;
       }
       const disp = document.querySelector('input[name="closure-disp"]:checked')?.value || 'cancel_notify';
+      const notifType = disp === 'cancel_notify' ? 'shop_closed' : 'shop_unavailable';
       const old = shop.status;
       shop.status = 'closed';
-      logAudit(shopId, 'status_changed', `Status: ${old} → closed (Handling: ${disp === 'cancel_notify' ? 'MAIL-11 Batch Cancelled' : 'Retained for Shop'}) — ${reason}`, 'critical');
+      logAudit(shopId, 'status_changed', `Status: ${old} → closed (Handling: ${disp === 'cancel_notify' ? 'Bulk Cancelled' : 'Retained for Shop'}, Notification: ${notifType}) — ${reason}`, 'critical');
       document.getElementById('ad04-closure-modal').remove();
-      const dispMm = disp === 'cancel_notify' ? 'အစုလိုက်ပယ်ဖျက်ပြီး အကြောင်းကြားပြီး' : 'ဆိုင်မှ ကိုယ်တိုင်စီမံရန် ထားရှိပြီး';
-      showToast('warning', t('Shop Closed', 'ဆိုင်ပိတ်သိမ်းပြီး'), getLang() === 'mm' ? `“${getShopName(shop)}” ဆိုင်ကို ယခု ပိတ်သိမ်းလိုက်ပါပြီ။ ဘွတ်ကင်စီမံမှု- ${dispMm}။` : `Shop "${getShopName(shop)}" is now closed. Bookings handled: ${disp}.`);
+      const dispMm = disp === 'cancel_notify' ? 'အစုလိုက်ပယ်ဖျက်ပြီး (shop_closed)' : 'ဆိုင်မှ ကိုယ်တိုင်စီမံရန် ထားရှိပြီး (shop_unavailable)';
+      showToast('warning', t('Shop Closed', 'ဆိုင်ပိတ်သိမ်းပြီး'), getLang() === 'mm' ? `“${getShopName(shop)}” ဆိုင်ကို ပိတ်သိမ်းလိုက်ပါပြီ။ ဘွတ်ကင်စီမံမှု- ${dispMm}။` : `Shop "${getShopName(shop)}" is now closed. Notification: ${notifType}.`);
       render();
     };
   }
 
+  function showContactCasesModal(shopId) {
+    document.getElementById('ad04-contact-cases-modal')?.remove();
+    const targetId = shopId || selectedShopId || '';
+    const cases = targetId ? shopContactCases.filter(c => c.shop_id === targetId) : shopContactCases;
+    const unresolved = cases.filter(c => c.status === 'pending').length;
+    const el = document.createElement('div');
+    el.id = 'ad04-contact-cases-modal';
+    el.style.cssText = 'position:fixed;inset:0;background:rgba(19,21,70,0.5);backdrop-filter:blur(16px);z-index:9200;display:flex;align-items:center;justify-content:center;padding:20px;box-sizing:border-box;';
+    el.onclick = (e) => { if (e.target === el) el.remove(); };
+    el.innerHTML = `
+      <div style="background:var(--color-surface);border-radius:16px;padding:24px;width:100%;max-width:680px;max-height:85vh;overflow-y:auto;box-shadow:0 24px 64px rgba(19,21,70,0.22);border:1px solid var(--color-outline-variant);font-family:'Inter',sans-serif;">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:14px;padding-bottom:12px;border-bottom:1px solid var(--color-outline-variant);">
+          <div>
+            <div style="font-size:17px;font-weight:700;font-family:'Outfit',sans-serif;color:var(--color-on-surface);display:flex;align-items:center;gap:8px;">
+              ${getIcon('phone', 18)} ${t('Shop Contact Cases (Escalations)', 'ဆိုင်ဆက်သွယ်မှုအမှုများ (လွှဲလာသောအမှုများ)')}
+            </div>
+            <div style="font-size:12px;color:var(--color-outline);margin-top:2px;">
+              ${t(`Unresolved cases: ${unresolved} • Personal-data CSV export is disabled by privacy policy.`, `မပြီးသေးသော အမှု: ${unresolved} ခု • ကိုယ်ရေးအချက်အလက် CSV ထုတ်ယူမှုကို ပိတ်ထားပါသည်။`)}
+            </div>
+          </div>
+          <button onclick="document.getElementById('ad04-contact-cases-modal').remove()" style="border:none;background:none;cursor:pointer;color:var(--color-outline);">${getIcon('x', 18)}</button>
+        </div>
+        <div style="overflow-x:auto;">
+          <table style="width:100%;border-collapse:collapse;font-size:12.5px;text-align:left;">
+            <thead>
+              <tr style="background:var(--color-surface-container-low);border-bottom:1px solid var(--color-outline-variant);color:var(--color-on-surface-variant);">
+                <th style="padding:8px 10px;">${t('Case ID', 'အမှုနံပါတ်')}</th>
+                <th style="padding:8px 10px;">${t('Booking Ref', 'ဘွတ်ကင်နံပါတ်')}</th>
+                <th style="padding:8px 10px;">${t('Source', 'အရင်းအမြစ်')}</th>
+                <th style="padding:8px 10px;">${t('Reason', 'အကြောင်းရင်း')}</th>
+                <th style="padding:8px 10px;">${t('Status', 'အခြေအနေ')}</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${cases.length ? cases.map(c => `
+                <tr style="border-bottom:1px solid var(--color-surface-container);">
+                  <td style="padding:9px 10px;font-family:monospace;font-weight:700;color:var(--color-primary);">${c.id}</td>
+                  <td style="padding:9px 10px;font-family:monospace;">${c.booking_ref}</td>
+                  <td style="padding:9px 10px;">${c.source}</td>
+                  <td style="padding:9px 10px;color:var(--color-on-surface-variant);">${c.reason}</td>
+                  <td style="padding:9px 10px;">${c.status === 'pending' ? renderBadge('warning', 'clock', t('Pending', 'မပြီးသေး')) : renderBadge('success', 'check', t('Resolved', 'ပြီးစီးပြီး'))}</td>
+                </tr>
+              `).join('') : `<tr><td colspan="5" style="padding:24px;text-align:center;color:var(--color-outline);">${t('No escalated contact cases for this shop.', 'ဤဆိုင်အတွက် လွှဲလာသော ဆက်သွယ်မှုအမှု မရှိပါ။')}</td></tr>`}
+            </tbody>
+          </table>
+        </div>
+        <div style="display:flex;justify-content:flex-end;margin-top:16px;">
+          <button onclick="document.getElementById('ad04-contact-cases-modal').remove()" style="padding:8px 16px;border-radius:8px;border:1px solid var(--color-outline-variant);background:var(--color-surface);color:var(--color-on-surface-variant);font-size:13px;font-weight:600;cursor:pointer;">${t('Close', 'ပိတ်မည်')}</button>
+        </div>
+      </div>`;
+    document.body.appendChild(el);
+  }
+
   function exportUnnotifiedGuestsCsv(shopId) {
-    const targetId = shopId || selectedShopId || 'shop-001';
-    showToast('success', t('CSV Export Ready', 'CSV ထုတ်ယူမှု အဆင်သင့်ဖြစ်ပါပြီ'), getLang() === 'mm' ? `unnotified_guest_bookings_${targetId}.csv ကို ဒေါင်းလုဒ်ဆွဲပြီးပါပြီ (ဖုန်းဖြင့် ဆက်သွယ်ရန် ဧည့်သည် ၄ ဦး)` : `Downloaded unnotified_guest_bookings_${targetId}.csv (4 guests for telephone outreach)`);
+    showContactCasesModal(shopId);
   }
 
   // ── Actions: Subscription Plan Tier & Downgrade Validation (BD §3.36 ③) ──
@@ -1262,6 +1376,18 @@ const ScreenAD04 = (() => {
       el.remove();
 
       ownerShops.forEach(os => {
+        if (!Array.isArray(os.subscription_plan_periods)) {
+          os.subscription_plan_periods = [
+            { period_start: os.registered_at || '2026-01-15', period_end: null, plan: oldPlan, status: 'current', note: 'Active tier' }
+          ];
+        }
+        os.subscription_plan_periods.push({
+          period_start: effectiveDateStr,
+          period_end: null,
+          plan: newPlan,
+          status: 'scheduled',
+          note: `Scheduled change: ${oldPlan} → ${newPlan}`
+        });
         os.plan = newPlan;
         os.quota = targetSpec.quota;
         os.monthly_base_mmk = targetSpec.base;
@@ -1280,78 +1406,15 @@ const ScreenAD04 = (() => {
     };
   }
 
-  // ── Action: Slug Change Confirmation Dialog & Audit Logging (BD §3.36 ⓪) ──
-  function showSlugEditModal(shopId) {
-    document.getElementById('ad04-slug-modal')?.remove();
-    const shop = shops.find(s => s.id === shopId);
-    if (!shop) return;
-
-    const el = document.createElement('div');
-    el.id = 'ad04-slug-modal';
-    el.style.cssText = 'position:fixed;inset:0;background:rgba(19,21,70,0.5);backdrop-filter:blur(16px);z-index:9000;display:flex;align-items:center;justify-content:center;padding:20px;box-sizing:border-box;';
-    el.innerHTML = `
-      <div style="background:var(--color-surface);border-radius:16px;padding:32px;width:100%;max-width:520px;box-shadow:0 24px 64px rgba(19,21,70,0.22);border:1px solid var(--color-outline-variant);font-family:'Inter',sans-serif;">
-        <div style="display:flex;gap:12px;align-items:center;margin-bottom:16px;padding-bottom:12px;border-bottom:1px solid var(--color-surface-container);">
-          <span style="color:var(--color-warning);">${getIcon('alertTriangle', 26)}</span>
-          <div>
-            <div style="font-size:18px;font-weight:700;font-family:'Outfit',sans-serif;color:var(--color-on-surface);">${t('Modify Shop Unique Slug', 'ဆိုင်၏ သီးသန့် Slug လိပ်စာ ပြင်ဆင်ရန်')}</div>
-          </div>
-        </div>
-
-        <div style="background:var(--color-error-container);border:1px solid var(--color-error-container);border-radius:10px;padding:12px 14px;margin-bottom:18px;font-size:12.5px;color:var(--color-on-error-container);line-height:1.5;">
-          <strong style="display:inline-flex;align-items:center;gap:6px;">${getIcon("alertTriangle", 14)} ${t('Warning:', 'သတိပေးချက်-')}</strong><br/>
-          ${t('Changing the slug will break existing reservation links and QR codes.', 'Slug လိပ်စာကို ပြောင်းလဲပါက လက်ရှိ ဘွတ်ကင်လင့်ခ်များနှင့် QR ကုဒ်များ အလုပ်မလုပ်တော့ပါ။')}
-        </div>
-
-        <div style="margin-bottom:14px;">
-          <label style="font-size:12px;font-weight:600;color:var(--color-on-surface-variant);display:block;margin-bottom:6px;">${t('CURRENT SLUG', 'လက်ရှိ SLUG')}</label>
-          <div style="font-family:monospace;font-size:13px;padding:8px 12px;background:var(--color-surface-container-low);border-radius:6px;color:var(--color-on-surface-variant);">/s/${shop.slug}</div>
-        </div>
-
-        <div style="margin-bottom:14px;">
-          <label style="font-size:12px;font-weight:600;color:var(--color-on-surface-variant);display:block;margin-bottom:6px;">${t('NEW UNIQUE SLUG', 'သီးသန့် SLUG အသစ်')} <span style="color:var(--color-error);">*</span></label>
-          <input id="ad04-new-slug" type="text" value="${shop.slug}" placeholder="${t('e.g. glass-pavilion-yangon', 'ဥပမာ- glass-pavilion-yangon')}" style="width:100%;box-sizing:border-box;padding:10px 12px;border:1px solid var(--color-outline-variant);border-radius:8px;font-size:14px;font-family:monospace;outline:none;background:var(--color-surface);">
-        </div>
-
-        <div style="margin-bottom:20px;">
-          <label style="font-size:12px;font-weight:600;color:var(--color-on-surface-variant);display:block;margin-bottom:6px;">${t('REASON FOR SLUG CHANGE', 'SLUG ပြောင်းလဲရသည့် အကြောင်းပြချက်')} <span style="color:var(--color-error);">*</span></label>
-          <textarea id="ad04-slug-reason" rows="2" placeholder="${t('e.g. Legal trade name rebranding, merchant dispute...', 'ဥပမာ- ဆိုင်အမည်တရားဝင် ပြောင်းလဲခြင်း၊ ကုန်သည်အငြင်းပွားမှု...')}" style="width:100%;box-sizing:border-box;padding:10px 12px;border:1px solid var(--color-outline-variant);border-radius:8px;font-size:13px;outline:none;background:var(--color-bg);"></textarea>
-        </div>
-
-        <div style="display:flex;gap:10px;justify-content:flex-end;">
-          <button onclick="document.getElementById('ad04-slug-modal').remove()" style="padding:10px 18px;border-radius:8px;border:1px solid var(--color-outline-variant);background:var(--color-surface);color:var(--color-on-surface-variant);font-size:13px;font-weight:600;cursor:pointer;">${t('Cancel', 'မလုပ်တော့ပါ')}</button>
-          <button id="ad04-slug-confirm" style="padding:10px 20px;border-radius:8px;border:none;background:var(--color-primary);color:var(--color-surface);font-size:13px;font-weight:700;cursor:pointer;box-shadow:0 4px 14px rgba(15,17,66,0.25);">
-            ${t('Confirm Slug Update', 'Slug ပြောင်းလဲမှု အတည်ပြုမည်')}
-          </button>
-        </div>
-      </div>`;
-    document.body.appendChild(el);
-
-    document.getElementById('ad04-slug-confirm').onclick = () => {
-      const newSlug = (document.getElementById('ad04-new-slug')?.value || '').trim().toLowerCase();
-      const reason = (document.getElementById('ad04-slug-reason')?.value || '').trim();
-
-      if (!newSlug || newSlug.length < 3 || !/^[a-z0-9-]+$/.test(newSlug)) {
-        showToast('error', t('Invalid Slug', 'Slug မမှန်ကန်ပါ'), t('Slug must be 3-200 alphanumeric characters and hyphens.', 'Slug သည် အင်္ဂလိပ်အက္ခရာ၊ ဂဏန်းနှင့် hyphen (-) စုစုပေါင်း ၃ လုံးမှ ၂၀၀ လုံးအတွင်း ဖြစ်ရပါမည်။'));
-        return;
-      }
-      if (!reason) {
-        showToast('error', t('Reason Required', 'အကြောင်းပြချက် လိုအပ်သည်'), t('Please provide an operational justification for changing the slug.', 'Slug ပြောင်းလဲရသည့် လုပ်ငန်းဆိုင်ရာ အကြောင်းပြချက်ကို ထည့်သွင်းပါ။'));
-        return;
-      }
-      const existing = shops.find(s => s.id !== shopId && s.slug === newSlug);
-      if (existing) {
-        showToast('error', t('Slug Already Exists', 'Slug ရှိပြီးသား ဖြစ်နေသည်'), getLang() === 'mm' ? `Slug “${newSlug}” ကို “${existing.name}” ဆိုင်တွင် အသုံးပြုပြီးသားဖြစ်ပါသည်။` : `The slug "${newSlug}" is already assigned to "${existing.name}".`);
-        return;
-      }
-
-      const oldSlug = shop.slug;
-      shop.slug = newSlug;
-      logAudit(shopId, 'slug_changed', `Slug modified: /s/${oldSlug} → /s/${newSlug} — ${reason}`, 'warning');
-      document.getElementById('ad04-slug-modal').remove();
-      showToast('success', t('Slug Updated', 'Slug ပြင်ဆင်ပြီး'), getLang() === 'mm' ? `အများပြည်သူ URL ကို /s/${newSlug} သို့ ပြောင်းလဲလိုက်ပါပြီ။` : `Public URL changed to /s/${newSlug}.`);
-      renderDetail();
-    };
+  // ── Action: Issued Shop Slug Is Strictly Immutable (r262 policy) ──
+  function showSlugEditModal() {
+    const rid = (typeof Components !== 'undefined' && Components.makeRequestId) ? Components.makeRequestId() : '';
+    showToast(
+      'error',
+      t('Slug Is Read-Only', 'Slug ကို ပြင်ဆင်၍ မရပါ'),
+      t('Issued shop slugs are permanently immutable to protect reservation links and QR codes.', 'ထုတ်ပြီးသား ဆိုင် slug များသည် QR ကုဒ်နှင့် ဘွတ်ကင်လင့်ခ်များ မပျက်စေရန် ပြင်ဆင်ခွင့်မရှိပါ။'),
+      { code: 'SLUG_IMMUTABLE', requestId: rid }
+    );
   }
 
   // ── Action: Direct Subscription Status Update (BD §3.36 ③ L1985) ────
@@ -1516,6 +1579,20 @@ const ScreenAD04 = (() => {
     });
   }
 
+  // ── Helper: Auto-compute month-end date from cancellation request date ──
+  function computeMonthEndDate(dateStr) {
+    if (!dateStr) return '';
+    const parts = String(dateStr).split('-').map(Number);
+    if (parts.length !== 3 || Number.isNaN(parts[0]) || Number.isNaN(parts[1])) return '';
+    const lastDay = new Date(Date.UTC(parts[0], parts[1], 0));
+    return lastDay.toISOString().split('T')[0];
+  }
+
+  function recomputeCancelMonthEnd(requestDateStr) {
+    const out = document.getElementById('ad04-schedule-date-input');
+    if (out) out.value = computeMonthEndDate(requestDateStr);
+  }
+
   // ── Action: Show Schedule Cancellation Modal (BD §3.36 ③) ────
   function showScheduleCancellationModal(shopId) {
     if (currentAdminRole === 'operator') {
@@ -1526,16 +1603,14 @@ const ScreenAD04 = (() => {
     const targetId = shopId || selectedShopId || 'shop-001';
     const shop = shops.find(s => s.id === targetId);
     if (!shop) return;
-    const today = new Date();
-    // Default to last day of current month per BD §3.36 ③
-    const defaultEnd = new Date(today.getFullYear(), today.getMonth() + 1, 0).toISOString().split('T')[0];
-    const minDate = today.toISOString().split('T')[0];
+    const todayStr = new Date().toISOString().split('T')[0];
+    const defaultEnd = computeMonthEndDate(todayStr);
 
     const el = document.createElement('div');
     el.id = 'ad04-schedule-cancel-modal';
     el.style.cssText = 'position:fixed;inset:0;background:rgba(19,21,70,0.5);backdrop-filter:blur(16px);z-index:9000;display:flex;align-items:center;justify-content:center;padding:20px;box-sizing:border-box;';
     el.innerHTML = `
-      <div style="background:var(--color-surface);border-radius:16px;padding:28px;width:100%;max-width:480px;box-shadow:0 24px 64px rgba(19,21,70,0.22);border:1px solid var(--color-outline-variant);font-family:'Inter',sans-serif;">
+      <div style="background:var(--color-surface);border-radius:16px;padding:28px;width:100%;max-width:500px;box-shadow:0 24px 64px rgba(19,21,70,0.22);border:1px solid var(--color-outline-variant);font-family:'Inter',sans-serif;">
         <div style="display:flex;gap:12px;align-items:center;margin-bottom:18px;padding-bottom:12px;border-bottom:1px solid var(--color-surface-container);">
           <span style="color:var(--color-error);">${getIcon('calendar', 24)}</span>
           <div>
@@ -1548,8 +1623,8 @@ const ScreenAD04 = (() => {
           <span style="color:var(--color-error);flex-shrink:0;margin-top:2px;">${getIcon('alertTriangle', 16)}</span>
           <div style="font-size:12px;color:var(--color-error);line-height:1.45;">
             ${t(
-              'Cancellations take effect at the end of the month without prorated refund. The subscription remains ACTIVE with booking reception until this date.',
-              'စာချုပ်ဖျက်သိမ်းမှုသည် လကုန်ရက်တွင် အသက်ဝင်ပြီး ငွေပြန်အမ်းမှု မရှိပါ။ သတ်မှတ်ရက် မရောက်မီအထိ စာချုပ်သည် အသက်ဝင်နေပြီး ဘွတ်ကင်များကို ဆက်လက်လက်ခံနေပါမည်။'
+              'Enter the cancellation request date. The effective end date (ended_on) is automatically set to the last day of that month (read-only) with no prorated refund.',
+              'ရပ်စဲလျှောက်ထားသည့်ရက်ကို ဖြည့်သွင်းပါ။ အဆုံးရက် (ended_on) သည် အဲဒီလ၏ နောက်ဆုံးရက်သို့ အလိုအလျောက် တွက်ချက်သတ်မှတ်မည်ဖြစ်ပြီး တိုက်ရိုက်ပြင်ဆင်၍ မရပါ။'
             )}
           </div>
         </div>
@@ -1557,11 +1632,17 @@ const ScreenAD04 = (() => {
         <div style="display:flex;flex-direction:column;gap:14px;margin-bottom:20px;">
           <div>
             <label style="font-size:12px;font-weight:600;color:var(--color-on-surface-variant);display:block;margin-bottom:6px;">
-              ${t('SCHEDULED CANCELLATION DATE', 'စာချုပ်ရပ်စဲမည့်ရက်စွဲ')} <span style="color:var(--color-error);">*</span>
+              ${t('CANCELLATION REQUEST DATE', 'ရပ်စဲလျှောက်ထားသည့်ရက်')} <span style="color:var(--color-error);">*</span>
             </label>
-            <input id="ad04-schedule-date-input" type="date" value="${shop.ended_on || defaultEnd}" min="${minDate}" style="width:100%;box-sizing:border-box;padding:10px 12px;border:1px solid var(--color-outline-variant);border-radius:8px;font-size:13px;background:var(--color-surface);color:var(--color-on-surface);outline:none;">
+            <input id="ad04-cancel-request-date" type="date" value="${todayStr}" onchange="ScreenAD04.recomputeCancelMonthEnd(this.value)" style="width:100%;box-sizing:border-box;padding:10px 12px;border:1px solid var(--color-outline-variant);border-radius:8px;font-size:13px;background:var(--color-surface);color:var(--color-on-surface);outline:none;">
+          </div>
+          <div>
+            <label style="font-size:12px;font-weight:600;color:var(--color-on-surface-variant);display:block;margin-bottom:6px;display:flex;align-items:center;gap:6px;">
+              ${getIcon('lock', 12)} ${t('AUTO-COMPUTED EFFECTIVE END DATE (ended_on)', 'အလိုအလျောက် တွက်ချက်ထားသော လကုန်ရက် (ended_on)')}
+            </label>
+            <input id="ad04-schedule-date-input" type="text" value="${shop.ended_on || defaultEnd}" readonly style="width:100%;box-sizing:border-box;padding:10px 12px;border:1px solid var(--color-outline-variant);border-radius:8px;font-size:13px;font-family:monospace;font-weight:700;background:var(--color-surface-container-low);color:var(--color-primary);cursor:not-allowed;">
             <div style="font-size:11.5px;color:var(--color-outline);margin-top:4px;">
-              ${t('Defaulted to the end of the current month.', 'လက်ရှိလ၏ နောက်ဆုံးရက်ကို မူလသတ်မှတ်ထားပါသည်။')}
+              ${t('Read-only: automatically set to month-end from the cancellation request date.', 'ဖတ်ရုံသာ- ရပ်စဲလျှောက်ထားသည့်ရက်၏ လကုန်ရက်ကို အလိုအလျောက် သတ်မှတ်ထားပါသည်။')}
             </div>
           </div>
           <div>
@@ -1583,9 +1664,10 @@ const ScreenAD04 = (() => {
     document.body.appendChild(el);
 
     document.getElementById('ad04-confirm-schedule-btn').onclick = () => {
-      const dateVal = document.getElementById('ad04-schedule-date-input')?.value;
-      if (!dateVal) {
-        showToast('error', t('Date Required', 'ရက်စွဲလိုအပ်သည်'), t('Please select a cancellation date.', 'စာချုပ်ရပ်စဲမည့်ရက်စွဲကို ရွေးချယ်ပါ။'));
+      const reqDate = document.getElementById('ad04-cancel-request-date')?.value;
+      const dateVal = computeMonthEndDate(reqDate);
+      if (!reqDate || !dateVal) {
+        showToast('error', t('Date Required', 'ရက်စွဲလိုအပ်သည်'), t('Please select a cancellation request date.', 'ရပ်စဲလျှောက်ထားသည့်ရက်ကို ရွေးချယ်ပါ။'));
         return;
       }
       document.getElementById('ad04-schedule-cancel-modal')?.remove();
@@ -2214,6 +2296,22 @@ const ScreenAD04 = (() => {
       return;
     }
 
+    const normalizedSlug = slug.toLowerCase();
+    const activeConflict = shops.find(s => (s.slug || '').toLowerCase() === normalizedSlug);
+    const deletedConflict = deletedSlugs.includes(normalizedSlug);
+    if (activeConflict || deletedConflict) {
+      const rid = (typeof Components !== 'undefined' && Components.makeRequestId) ? Components.makeRequestId() : '';
+      showToast(
+        'error',
+        t('Duplicate Slug', 'Slug ထပ်နေပါသည်'),
+        deletedConflict
+          ? t(`Slug "${normalizedSlug}" belongs to a soft-deleted shop and cannot be reused.`, `Slug "${normalizedSlug}" သည် ဖျက်ထားပြီးသော ဆိုင်အဟောင်းနှင့် ထပ်နေသဖြင့် ပြန်လည်အသုံးပြု၍ မရပါ။`)
+          : t(`Slug "${normalizedSlug}" is already in use by "${activeConflict.name}".`, `Slug "${normalizedSlug}" ကို "${activeConflict.name}" တွင် အသုံးပြုထားပြီး ဖြစ်ပါသည်။`),
+        { code: deletedConflict ? 'SLUG_RESERVED_DELETED' : 'SLUG_CONFLICT', requestId: rid }
+      );
+      return;
+    }
+
     if (plan !== 'trial' && (!agreedAt || !paidStart)) {
       showToast('error', t('Paid Plan Information Required', 'အခပေးအစီအစဉ် အချက်အလက် လိုအပ်သည်'), t('Please enter Contract Agreed Date and Paid Start Date for paid subscriptions.', 'အခပေးစာချုပ်များအတွက် စာချုပ်သဘောတူသည့်ရက်စွဲနှင့် အခပေးစတင်မည့်ရက်စွဲကို ထည့်သွင်းပါ။'));
       return;
@@ -2493,9 +2591,9 @@ const ScreenAD04 = (() => {
                     <button type="button" onclick="ScreenAD04.copyShopLink('${shop.slug}')" style="font-size:11.5px;font-weight:600;background:var(--color-surface);color:var(--color-on-surface-variant);border:1px solid var(--color-outline-variant);border-radius:6px;padding:4px 8px;cursor:pointer;display:inline-flex;align-items:center;gap:4px;" title="${t('Copy reservation URL', 'ဘွတ်ကင် URL ကို ကူးယူမည်')}">
                       ${getIcon('copy', 11)} ${t('Copy', 'ကူးယူမည်')}
                     </button>
-                    <button type="button" onclick="ScreenAD04.showSlugEditModal('${shop.id}')" style="font-size:11.5px;font-weight:600;background:var(--color-surface);color:var(--color-primary);border:1px solid var(--color-outline-variant);border-radius:6px;padding:4px 8px;cursor:pointer;display:inline-flex;align-items:center;gap:4px;" title="${t('Edit shop custom slug', 'ဆိုင်၏ သီးသန့် Slug ကို ပြင်ဆင်မည်')}">
-                      ${getIcon('edit', 11)} ${t('Edit Slug', 'Slug ပြင်မည်')}
-                    </button>
+                    <span style="font-size:11px;font-weight:600;color:var(--color-outline);background:var(--color-surface-container-low);border:1px solid var(--color-outline-variant);border-radius:6px;padding:4px 8px;display:inline-flex;align-items:center;gap:4px;" title="${t('Issued slug is permanently read-only', 'ထုတ်ပြီးသား slug ကို ပြင်ဆင်၍မရပါ')}">
+                      ${getIcon('lock', 11)} ${t('Read-Only', 'ဖတ်ရုံသာ')}
+                    </span>
                   </div>`],
                 ['tag', t('Contract Plan', 'စာချုပ်အစီအစဉ်'), planBadge(shop.plan)],
                 ['mapPin', t('Area', 'မြို့နယ်'), getAreaLabel(shop.area)],
@@ -2640,10 +2738,12 @@ const ScreenAD04 = (() => {
                       ? `ပိတ်သိမ်းသည့်ရက်စွဲ- <strong>${shop.closed_at || shop.registered_at || '—'}</strong>။ အများပြည်သူ ဘွတ်ကင်လက်ခံမှုနှင့် ဆိုင်စီမံခန့်ခွဲမှု ဝင်ရောက်ခွင့်များကို ပိတ်ထားပါသည်။`
                       : `Closed on: <strong>${shop.closed_at || shop.registered_at || '—'}</strong>. Public reservation and store administrative access are deactivated.`}
                   </div>
-                  <div>
-                    <button onclick="ScreenAD04.exportUnnotifiedGuestsCsv('${shop.id}')" style="font-size:12px;font-weight:600;background:var(--color-surface);color:var(--color-primary);border:1px solid var(--color-outline-variant);border-radius:6px;padding:6px 12px;cursor:pointer;display:inline-flex;align-items:center;gap:6px;">
-                      ${getIcon('download', 13)} ${t('Export Unnotified Bookings CSV', 'အကြောင်းမကြားရသေးသော ဘွတ်ကင် CSV ထုတ်ယူမည်')}
+                  <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                    <button type="button" onclick="ScreenAD04.showContactCasesModal('${shop.id}')" style="font-size:12px;font-weight:600;background:var(--color-surface);color:var(--color-primary);border:1px solid var(--color-outline-variant);border-radius:6px;padding:6px 12px;cursor:pointer;display:inline-flex;align-items:center;gap:6px;">
+                      ${getIcon('phone', 13)} ${t('Shop Contact Cases', 'ဆိုင်ဆက်သွယ်မှုအမှုများ')}
+                      <span style="font-size:11px;font-weight:700;padding:1px 6px;border-radius:9999px;background:var(--color-warning-container);color:var(--color-warning);">${shopContactCases.filter(c => c.shop_id === shop.id && c.status === 'pending').length} ${t('open', 'ကျန်')}</span>
                     </button>
+                    <span style="font-size:11px;color:var(--color-outline);">${t('Escalated from S-09 • No guest CSV export', 'S-09 မှ လွှဲလာမှု • CSV မထုတ်ပါ')}</span>
                   </div>
                 </div>
               `}
@@ -2703,7 +2803,10 @@ const ScreenAD04 = (() => {
                   <div style="font-size:11.5px;color:var(--color-outline);text-transform:uppercase;font-weight:600;margin-bottom:4px;display:flex;align-items:center;gap:5px;">
                     ${getIcon('shield', 12)} ${t('Account Status', 'အကောင့်အခြေအနေ')}
                   </div>
-                  <div>${accBadge(owner.status)}</div>
+                  <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                    ${accBadge(owner.status)}
+                    ${owner.session_revoked ? renderBadge('warning', 'logout', t('Session Revoked', 'Session ပိတ်ပြီး')) : renderBadge('neutral', 'check', t('Session Active', 'Session ရှိနေ'))}
+                  </div>
                 </div>
                 <div>
                   <div style="font-size:11.5px;color:var(--color-outline);text-transform:uppercase;font-weight:600;margin-bottom:4px;display:flex;align-items:center;gap:5px;">
@@ -2792,7 +2895,8 @@ const ScreenAD04 = (() => {
                   <thead>
                     <tr style="background:var(--color-surface-container-low);color:var(--color-on-surface-variant);border-bottom:1px solid var(--color-outline-variant);font-family:'Inter',sans-serif;">
                       <th style="padding:10px 16px;font-weight:700;">${lang === 'mm' ? 'ဝန်ထမ်းအမည်' : 'Staff Name'}</th>
-                      <th style="padding:10px 14px;font-weight:700;">${lang === 'mm' ? 'အခြေအနေ' : 'Status'}</th>
+                      <th style="padding:10px 14px;font-weight:700;">${lang === 'mm' ? 'အကောင့်အခြေအနေ' : 'Account Status'}</th>
+                      <th style="padding:10px 14px;font-weight:700;">${lang === 'mm' ? 'Session' : 'Session'}</th>
                       <th style="padding:10px 14px;font-weight:700;">${lang === 'mm' ? 'အီးမေးလ်' : 'Email'}</th>
                       <th style="padding:10px 14px;font-weight:700;">${lang === 'mm' ? 'အခြားတွဲဖက်ဆိုင်များ' : 'Other Affiliated Shops'}</th>
                       <th style="padding:10px 16px;font-weight:700;">${lang === 'mm' ? 'နောက်ဆုံးဝင်ရောက်ချိန်' : 'Last Login'}</th>
@@ -2809,6 +2913,11 @@ const ScreenAD04 = (() => {
                           </div>
                         </td>
                         <td style="padding:12px 14px;">${accBadge(acc.status)}</td>
+                        <td style="padding:12px 14px;">
+                          ${acc.session_revoked
+                            ? renderBadge('warning', 'logout', t('Revoked', 'ပိတ်ပြီး'))
+                            : renderBadge('neutral', 'check', t('Active', 'ရှိနေ'))}
+                        </td>
                         <td style="padding:12px 14px;">
                           <div style="font-size:12.5px;color:var(--color-on-surface-variant);display:inline-flex;align-items:center;gap:5px;">
                             ${getIcon('mail', 13)} <span>${acc.email}</span>
@@ -3695,6 +3804,145 @@ const ScreenAD04 = (() => {
           `}
           </div>
 
+        <!-- Plan Period History (subscription_plan_periods) -->
+        <div style="background:var(--color-surface);border:1px solid var(--color-outline-variant);border-radius:12px;padding:16px;margin-bottom:16px;">
+          <div style="font-size:12.5px;font-weight:700;color:var(--color-on-surface-variant);text-transform:uppercase;margin-bottom:10px;display:flex;align-items:center;gap:6px;">
+            ${getIcon('calendar', 14)} ${t('Plan Period History (subscription_plan_periods)', 'အစီအစဉ် သက်ရောက်ကာလ မှတ်တမ်း')}
+          </div>
+          <div style="overflow-x:auto;">
+            <table style="width:100%;border-collapse:collapse;font-size:12px;text-align:left;">
+              <thead>
+                <tr style="background:var(--color-surface-container-low);color:var(--color-on-surface-variant);border-bottom:1px solid var(--color-outline-variant);">
+                  <th style="padding:8px 10px;font-weight:600;">${t('Period Start', 'စတင်ရက်')}</th>
+                  <th style="padding:8px 10px;font-weight:600;">${t('Period End', 'ပြီးဆုံးရက်')}</th>
+                  <th style="padding:8px 10px;font-weight:600;">${t('Plan', 'အစီအစဉ်')}</th>
+                  <th style="padding:8px 10px;font-weight:600;">${t('Status', 'အခြေအနေ')}</th>
+                  <th style="padding:8px 10px;font-weight:600;">${t('Note', 'မှတ်ချက်')}</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${(ownerData.subscription_plan_periods || []).map(pp => `
+                  <tr style="border-bottom:1px solid var(--color-surface-container);">
+                    <td style="padding:8px 10px;font-family:monospace;font-weight:600;">${pp.period_start || '—'}</td>
+                    <td style="padding:8px 10px;font-family:monospace;">${pp.period_end || t('Ongoing', 'ဆက်လက်')}</td>
+                    <td style="padding:8px 10px;font-weight:600;color:var(--color-primary);">${planLabel(pp.plan)}</td>
+                    <td style="padding:8px 10px;">
+                      ${pp.status === 'current'
+                        ? renderBadge('success', 'check', t('Current', 'လက်ရှိ'))
+                        : pp.status === 'scheduled'
+                          ? renderBadge('info', 'calendar', t('Scheduled', 'ကြိုတင်'))
+                          : renderBadge('neutral', 'clock', t('Past', 'ယခင်'))}
+                    </td>
+                    <td style="padding:8px 10px;color:var(--color-outline);">${pp.note || '—'}</td>
+                  </tr>
+                `).join('')}
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Bill Confirmation Preview Card (r262 UI 7) -->
+        ${(() => {
+          const usages = ownerData.subscription_usages || [];
+          const finalizedList = usages.filter(u => u.is_finalized).sort((a, b) => (b.usage_month || '').localeCompare(a.usage_month || ''));
+          const priorFinalized = finalizedList[0] || null;
+          const spec = planSpecs[ownerData.plan] || planSpecs.trial;
+          const isCancelled = curSubStatus === 'cancelled';
+          const fixedBase = isCancelled ? 0 : (spec.base || 0);
+          const extraShops = isCancelled ? 0 : Math.max(0, (ownerData.held_count || 1) - 1);
+          const extraShopFee = extraShops * (spec.extraShop || 0);
+          const priorOverage = priorFinalized ? (priorFinalized.excess_amount || 0) : 0;
+          const subtotal = fixedBase + extraShopFee + priorOverage;
+          const taxAmount = Math.round(subtotal * 0.05);
+          const totalPayable = subtotal + taxAmount;
+          return `
+            <div style="background:var(--color-surface);border:1px solid var(--color-outline-variant);border-radius:12px;padding:16px;margin-bottom:16px;">
+              <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;flex-wrap:wrap;gap:8px;">
+                <div style="font-size:13px;font-weight:700;font-family:'Outfit',sans-serif;color:var(--color-on-surface);display:flex;align-items:center;gap:6px;">
+                  ${getIcon('fileText', 15)} ${t('Bill Confirmation Preview (Monthly Invoice)', 'Bill အတည်ပြုချက် အစမ်းကြည့်ရှုမှု')}
+                </div>
+                <span style="font-size:11px;font-weight:600;padding:2px 8px;border-radius:9999px;background:${isCancelled ? 'var(--color-error-container)' : 'var(--color-primary-container)'};color:${isCancelled ? 'var(--color-error)' : 'var(--color-primary)'};">
+                  ${isCancelled ? t('Post-Cancellation (Base Fee: 0 MMK)', 'ရပ်စဲပြီးနောက်လ (ပုံသေကြေး 0 MMK)') : t('Active Billing Cycle', 'လက်ရှိ ငွေတောင်းခံမှု စက်ဝန်း')}
+                </span>
+              </div>
+              <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(150px, 1fr));gap:10px;background:var(--color-surface-container-low);border-radius:10px;padding:12px 14px;border:1px solid var(--color-outline-variant);">
+                <div>
+                  <div style="font-size:11px;color:var(--color-outline);font-weight:600;">${t('Current Fixed Base Fee', 'ဒီလ ပုံသေအခြေခံကြေး')}</div>
+                  <div style="font-size:14px;font-weight:700;color:var(--color-on-surface);margin-top:2px;">${fmtMMK(fixedBase)}</div>
+                </div>
+                <div>
+                  <div style="font-size:11px;color:var(--color-outline);font-weight:600;">${t(`Extra Shops (${extraShops})`, `အပိုဆိုင်ခွဲကြေး (${extraShops} ဆိုင်)`)}</div>
+                  <div style="font-size:14px;font-weight:700;color:var(--color-on-surface);margin-top:2px;">${fmtMMK(extraShopFee)}</div>
+                </div>
+                <div>
+                  <div style="font-size:11px;color:var(--color-outline);font-weight:600;">${t(`Prior Overage (${priorFinalized ? priorFinalized.usage_month : '—'})`, `အရင်လ ကျော်ကြေး (${priorFinalized ? priorFinalized.usage_month : '—'})`)}</div>
+                  <div style="font-size:14px;font-weight:700;color:${priorOverage > 0 ? 'var(--color-warning)' : 'var(--color-on-surface)'};margin-top:2px;">${fmtMMK(priorOverage)}</div>
+                </div>
+                <div>
+                  <div style="font-size:11px;color:var(--color-outline);font-weight:600;">${t('Commercial Tax (5%)', 'အခွန် (5%)')}</div>
+                  <div style="font-size:14px;font-weight:700;color:var(--color-on-surface);margin-top:2px;">${fmtMMK(taxAmount)}</div>
+                </div>
+                <div>
+                  <div style="font-size:11px;color:var(--color-primary);font-weight:700;">${t('Total Payable', 'စုစုပေါင်း ပေးသွင်းငွေ')}</div>
+                  <div style="font-size:16px;font-weight:800;color:var(--color-primary);margin-top:2px;">${fmtMMK(totalPayable)}</div>
+                </div>
+              </div>
+              <div style="font-size:11.5px;color:var(--color-outline);margin-top:8px;">
+                ${t('Combines current-month fixed fee + extra-shop monthly fee (no proration) + prior month finalized overage + tax.', 'ဒီလ ပုံသေကြေး + အပိုဆိုင်ခွဲကြေး (လစဉ်အပြည့်) + အရင်လ အတည်ဖြစ်ပြီးသား ကျော်ကြေး + အခွန် ကို ပေါင်းစပ်ပြသထားပါသည်။')}
+              </div>
+            </div>
+          `;
+        })()}
+
+        <!-- Pending Billing Review Queue (r262 UI 8: Late-Synced Visits & Deferred Start-Month) -->
+        ${(() => {
+          const reviews = pendingBillingReviews.filter(r => r.owner_id === ownerData.owner_id);
+          return `
+            <div style="background:var(--color-surface);border:1px solid var(--color-outline-variant);border-radius:12px;padding:16px;margin-bottom:16px;">
+              <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;flex-wrap:wrap;gap:8px;">
+                <div style="font-size:12.5px;font-weight:700;color:var(--color-on-surface-variant);text-transform:uppercase;display:flex;align-items:center;gap:6px;">
+                  ${getIcon('alertCircle', 14)} ${t('Pending Billing Review Queue', 'ပြန်စစ်ရန် စောင့်ဆိုင်းနေသော ငွေတွက်ချက်မှုများ')}
+                </div>
+                <span style="font-size:11px;font-weight:700;padding:2px 8px;border-radius:9999px;background:${reviews.length ? 'var(--color-warning-container)' : 'var(--color-surface-container-low)'};color:${reviews.length ? 'var(--color-warning)' : 'var(--color-outline)'};">
+                  ${reviews.length ? `${reviews.length} ${t('Pending · Not Auto-Confirmed', 'ခု စောင့်ဆိုင်းဆဲ · အလိုအလျောက် အတည်မပြုပါ')}` : t('0 Pending', '၀ ခု')}
+                </span>
+              </div>
+              ${reviews.length ? `
+                <div style="overflow-x:auto;">
+                  <table style="width:100%;border-collapse:collapse;font-size:12px;text-align:left;">
+                    <thead>
+                      <tr style="background:var(--color-surface-container-low);color:var(--color-on-surface-variant);border-bottom:1px solid var(--color-outline-variant);">
+                        <th style="padding:8px 10px;">${t('Month', 'လ')}</th>
+                        <th style="padding:8px 10px;">${t('Category', 'အမျိုးအစား')}</th>
+                        <th style="padding:8px 10px;">${t('Visits', 'လာရောက်မှု')}</th>
+                        <th style="padding:8px 10px;">${t('Pending Amount', 'စောင့်ဆိုင်းငွေ')}</th>
+                        <th style="padding:8px 10px;">${t('Reason', 'အကြောင်းပြချက်')}</th>
+                        <th style="padding:8px 10px;">${t('Status', 'အခြေအနေ')}</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      ${reviews.map(rv => `
+                        <tr style="border-bottom:1px solid var(--color-surface-container);">
+                          <td style="padding:8px 10px;font-family:monospace;font-weight:600;">${rv.month}</td>
+                          <td style="padding:8px 10px;font-weight:600;">${rv.type === 'late_synced_visit' ? t('Late-Synced Visit', 'နောက်ကျရောက် လာရောက်မှု') : t('Deferred Start-Month', 'စလ မဆုံးဖြတ်ရသေးငွေ')}</td>
+                          <td style="padding:8px 10px;">${rv.visits}</td>
+                          <td style="padding:8px 10px;font-weight:700;color:var(--color-warning);">${fmtMMK(rv.estimated_mmk)}</td>
+                          <td style="padding:8px 10px;color:var(--color-on-surface-variant);">${rv.reason}</td>
+                          <td style="padding:8px 10px;">${renderBadge('warning', 'clock', t('Pending Review', 'စစ်ဆေးရန်'))}</td>
+                        </tr>
+                      `).join('')}
+                    </tbody>
+                  </table>
+                </div>
+              ` : `
+                <div style="font-size:12px;color:var(--color-outline);padding:8px 2px;">
+                  ${t('No late-synced visits or deferred start-month charges waiting for review.', 'ပြန်စစ်ရန် စောင့်ဆိုင်းနေသော နောက်ကျလာရောက်မှု သို့မဟုတ် စလငွေ မရှိပါ။')}
+                </div>
+              `}
+            </div>
+          `;
+        })()}
+
         <!-- Monthly Usages & Billing History Table (BD §3.36 ③ DISP-016) -->
         <div style="background:var(--color-surface);border:1px solid var(--color-outline-variant);border-radius:12px;padding:16px;margin-bottom:16px;">
           <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;padding-bottom:8px;border-bottom:1px solid var(--color-outline-variant);flex-wrap:wrap;gap:8px;">
@@ -3712,7 +3960,7 @@ const ScreenAD04 = (() => {
                   <th style="padding:10px 10px;font-weight:600;">${t('Usage Month', 'အသုံးပြုသည့်လ')}</th>
                   <th style="padding:10px 10px;font-weight:600;">${t('Plan', 'အစီအစဉ်')}</th>
                   <th style="padding:10px 10px;font-weight:600;">${t('Shops', 'ဆိုင်အရေအတွက်')}</th>
-                  <th style="padding:10px 10px;font-weight:600;">${t('Extra Days', 'အပိုရက်')}</th>
+                  <th style="padding:10px 10px;font-weight:600;">${t('Extra Shops', 'အပိုဆိုင်အရေအတွက်')}</th>
                   <th style="padding:10px 10px;font-weight:600;">${t('Visits / Quota', 'လာရောက်မှု / သတ်မှတ်နှုန်း')}</th>
                   <th style="padding:10px 10px;font-weight:600;">${t('Excess', 'ကျော်လွန်မှု')}</th>
                   <th style="padding:10px 10px;font-weight:600;">${t('Base (MMK)', 'အခြေခံကြေး')}</th>
@@ -3724,26 +3972,33 @@ const ScreenAD04 = (() => {
                 </tr>
               </thead>
               <tbody>
-                ${(ownerData.subscription_usages || []).map(u => `
-                  <tr style="border-bottom:1px solid var(--color-surface-container);">
-                    <td style="padding:10px 10px;font-family:monospace;font-weight:600;color:var(--color-on-surface);">${u.usage_month}</td>
+                ${(ownerData.subscription_usages || []).map((u, idx) => {
+                  const extraCount = Math.max(0, (u.shop_count || 1) - 1);
+                  const isFinalMonth = Boolean((ownerData.ended_on && u.usage_month === ownerData.ended_on.slice(0, 7)) || (curSubStatus === 'cancelled' && idx === 0));
+                  return `
+                  <tr style="border-bottom:1px solid var(--color-surface-container);${isFinalMonth ? 'background:var(--color-error-container);' : ''}">
+                    <td style="padding:10px 10px;font-family:monospace;font-weight:600;color:var(--color-on-surface);white-space:nowrap;">
+                      ${u.usage_month}
+                      ${isFinalMonth ? `<span style="margin-left:6px;font-size:10px;font-weight:700;padding:1px 6px;border-radius:9999px;background:var(--color-error);color:#fff;">${t('Final Month', 'နောက်ဆုံးလ')}</span>` : ''}
+                    </td>
                     <td style="padding:10px 10px;">${planLabel(u.plan)}</td>
                     <td style="padding:10px 10px;">${u.shop_count}</td>
-                    <td style="padding:10px 10px;">${u.extra_days !== undefined ? u.extra_days + t('d', ' ရက်') : (u.shop_count > 1 ? t('30d', '၃၀ ရက်') : t('0d', '၀ ရက်'))}</td>
+                    <td style="padding:10px 10px;" title="${t('Monthly billing per extra shop — no proration', 'အပိုဆိုင်တစ်ဆိုင်လျှင် လစဉ်အပြည့် (ရက်အချိုးကျ မတွက်ပါ)')}">${extraCount}</td>
                     <td style="padding:10px 10px;font-weight:600;">${u.completed_visits} / ${u.quota_visits !== null ? u.quota_visits : '∞'}</td>
                     <td style="padding:10px 10px;color:${u.excess_visits > 0 ? 'var(--color-warning)' : 'var(--color-outline)'};">${u.excess_visits > 0 ? '+' + u.excess_visits : '0'}</td>
                     <td style="padding:10px 10px;">${fmtMMK(u.base_amount)}</td>
                     <td style="padding:10px 10px;">${fmtMMK(u.extra_shop_fee || 0)}</td>
                     <td style="padding:10px 10px;">${fmtMMK(u.excess_amount || 0)}</td>
                     <td style="padding:10px 10px;font-weight:700;color:var(--color-primary);">${fmtMMK(u.total_amount)}</td>
-                    <td style="padding:10px 10px;color:var(--color-outline);">${u.tax_rate || '0%'}</td>
+                    <td style="padding:10px 10px;color:var(--color-outline);">${u.tax_rate || '5%'}</td>
                     <td style="padding:10px 10px;">
                       ${u.is_finalized
                         ? renderBadge('success', 'check', t('Finalized', 'အတည်ပြုပြီး'))
                         : renderBadge('warning', 'clock', t('Provisional', 'ယာယီတွက်ချက်မှု'))}
                     </td>
                   </tr>
-                `).join('')}
+                `;
+                }).join('')}
               </tbody>
             </table>
           </div>
@@ -4058,8 +4313,8 @@ const ScreenAD04 = (() => {
     lockAccount: suspendAccount, unlockAccount: activateAccount,
     resetPassword, forceLogoutAcc,
     changeStatus, changePlan, updateSubscriptionStatus, updateEndedOn,
-    startReception, returnToPrep, resumeReception, showClosureModal, exportUnnotifiedGuestsCsv,
-    sendOwner2FAReset, sendStaff2FAReset, showTransitionToPaidModal, showScheduleCancellationModal,
+    startReception, returnToPrep, resumeReception, showClosureModal, showContactCasesModal, exportUnnotifiedGuestsCsv,
+    sendOwner2FAReset, sendStaff2FAReset, showTransitionToPaidModal, showScheduleCancellationModal, recomputeCancelMonthEnd,
     showConfirmDialog, confirmSuspendBilling, confirmResumeSubscription, confirmRevokeCancellation, confirmTerminateSubscription,
     toggleStaffActionMenu, closeStaffActionMenu,
     showSlugEditModal, showOwnerTransferModal, recordUpgradeProposal,

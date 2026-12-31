@@ -99,6 +99,189 @@ const ScreenAD05 = (() => {
   let deleteReasonInput = '';
   let forceLogoutReasonInput = '';
 
+  // Top-level AD-05 View Mode: Members | Guest Inquiries (r262)
+  let activeTopTab = 'members'; // 'members' | 'guest_inquiries'
+  let guestSearchBookingNo = '';
+  let guestChannelFilter = 'ALL'; // ALL | online | phone | walk_in
+  let selectedGuestCaseId = 'gq-001';
+  let currentOperatorId = 'adm-001'; // Demo switcher: adm-001 vs adm-002 (2-person approval)
+  const revealedGuestFields = new Set(); // keys: `${caseId}:${field}`
+
+  const demoOperators = [
+    { id: 'adm-001', name: 'Aung Kyaw (Admin)', role: 'operator' },
+    { id: 'adm-002', name: 'Su Myat (2nd Approver)', role: 'system_admin' }
+  ];
+
+  function getOperatorName(opId) {
+    const op = demoOperators.find(o => o.id === opId);
+    return op ? op.name : (opId || '—');
+  }
+
+  function addDaysIso(dateStr, days) {
+    const d = dateStr ? new Date(dateStr) : new Date();
+    d.setDate(d.getDate() + days);
+    return d.toISOString().slice(0, 10);
+  }
+
+  function maskPhone(p) {
+    const s = String(p || '');
+    if (s.length < 6) return '***';
+    return s.slice(0, 6) + ' *** ' + s.slice(-3);
+  }
+
+  function maskEmail(e) {
+    const s = String(e || '');
+    const parts = s.split('@');
+    if (parts.length !== 2) return '***';
+    const local = parts[0];
+    return local.slice(0, 2) + '***@' + parts[1];
+  }
+
+  function maskName(n) {
+    const s = String(n || '').trim();
+    if (!s) return '***';
+    return s.split(/\s+/).map(w => w.length <= 1 ? w : w[0] + '***').join(' ');
+  }
+
+  // Mock Guest Inquiry Cases (Online Guest, Phone Booking, Walk-in)
+  let guestInquiries = [
+    {
+      id: 'gq-001',
+      bookingNo: 'BKG-2026-8812',
+      channel: 'online',
+      shopName: 'Golden Duck Restaurant',
+      shopName_mm: 'ရွှေဘဲ စားသောက်ဆိုင်',
+      visitDate: '2026-12-20 19:00',
+      guests: 4,
+      customerName: 'Hlaing Myo',
+      phone: '+95 9 441 228 910',
+      email: 'hlaing.myo@gmail.com',
+      verification_status: 'verified',
+      createdAt: '2026-12-26 11:10',
+      notes: 'Online guest asked to remove contact info after dining.',
+      reveal_log: [
+        { field: 'phone', by: 'adm-001', reason: 'Verified caller matches booking SMS reference', at: '2026-12-26 11:15' }
+      ],
+      deletion_request: {
+        status: 'pending_approval',
+        requested_by: 'adm-001',
+        requested_at: '2026-12-26 11:20',
+        request_reason: 'Guest requested PDPA personal data erasure via support ticket #4412.',
+        approved_by: null,
+        approved_at: null,
+        returned_by: null,
+        return_reason: '',
+        deadline: '2027-01-25',
+        completed_at: null,
+        storage_tasks: [
+          { target: 'Primary DB', status: 'pending', updated_at: '—' },
+          { target: 'Analytics & Logs', status: 'pending', updated_at: '—' },
+          { target: 'Spaces Parquet Backup', status: 'pending', updated_at: '—' },
+          { target: 'Email Provider', status: 'pending', updated_at: '—' }
+        ]
+      }
+    },
+    {
+      id: 'gq-002',
+      bookingNo: 'BKG-2026-8845',
+      channel: 'phone',
+      shopName: 'Shan Yoe Yar',
+      shopName_mm: 'ရှမ်းရိုးရာ',
+      visitDate: '2026-12-28 12:30',
+      guests: 2,
+      customerName: 'Thuzar Win',
+      phone: '+95 9 778 901 342',
+      email: 'thuzar.w@outlook.com',
+      verification_status: 'verifying',
+      createdAt: '2026-12-27 09:42',
+      notes: 'Phone booking inquiry — waiting for SMS OTP / callback verification.',
+      reveal_log: [],
+      deletion_request: {
+        status: 'none',
+        requested_by: null,
+        requested_at: null,
+        request_reason: '',
+        approved_by: null,
+        approved_at: null,
+        returned_by: null,
+        return_reason: '',
+        deadline: null,
+        completed_at: null,
+        storage_tasks: []
+      }
+    },
+    {
+      id: 'gq-003',
+      bookingNo: 'BKG-2026-8890',
+      channel: 'walk_in',
+      shopName: 'Mandalay Kitchen',
+      shopName_mm: 'မန္တလေး မီးဖိုချောင်',
+      visitDate: '2026-12-18 18:15',
+      guests: 6,
+      customerName: 'Min Khant',
+      phone: '+95 9 250 614 887',
+      email: 'minkhant@yahoo.com',
+      verification_status: 'verified',
+      createdAt: '2026-12-24 14:05',
+      notes: 'Walk-in guest phone log erasure approved by 2nd operator.',
+      reveal_log: [
+        { field: 'email', by: 'adm-002', reason: '2nd-approver identity confirmation before erasure', at: '2026-12-24 15:10' }
+      ],
+      deletion_request: {
+        status: 'approved',
+        requested_by: 'adm-001',
+        requested_at: '2026-12-24 14:20',
+        request_reason: 'Walk-in customer requested deletion of stored phone/email.',
+        approved_by: 'adm-002',
+        approved_at: '2026-12-24 15:12',
+        returned_by: null,
+        return_reason: '',
+        deadline: '2027-01-23',
+        completed_at: null,
+        storage_tasks: [
+          { target: 'Primary DB', status: 'completed', updated_at: '2026-12-24 15:15' },
+          { target: 'Analytics & Logs', status: 'in_progress', updated_at: '2026-12-24 15:22' },
+          { target: 'Spaces Parquet Backup', status: 'failed', updated_at: '2026-12-24 15:24' },
+          { target: 'Email Provider', status: 'pending', updated_at: '—' }
+        ]
+      }
+    },
+    {
+      id: 'gq-004',
+      bookingNo: 'BKG-2026-8701',
+      channel: 'online',
+      shopName: 'Rangoon Tea House',
+      shopName_mm: 'ရန်ကုန် လက်ဖက်ရည်ဆိုင်',
+      visitDate: '2026-11-30 10:00',
+      guests: 3,
+      customerName: 'Ei Ei Phyo',
+      phone: '+95 9 965 332 118',
+      email: 'eieiphyo@gmail.com',
+      verification_status: 'verified',
+      createdAt: '2026-12-01 08:30',
+      notes: 'All storage erasure tasks completed ahead of 30-day deadline.',
+      reveal_log: [],
+      deletion_request: {
+        status: 'approved',
+        requested_by: 'adm-001',
+        requested_at: '2026-12-01 09:00',
+        request_reason: 'Guest PDPA erasure request via email.',
+        approved_by: 'adm-002',
+        approved_at: '2026-12-01 10:05',
+        returned_by: null,
+        return_reason: '',
+        deadline: '2026-12-31',
+        completed_at: '2026-12-18 14:40',
+        storage_tasks: [
+          { target: 'Primary DB', status: 'completed', updated_at: '2026-12-01 10:12' },
+          { target: 'Analytics & Logs', status: 'completed', updated_at: '2026-12-02 02:00' },
+          { target: 'Spaces Parquet Backup', status: 'completed', updated_at: '2026-12-18 14:35' },
+          { target: 'Email Provider', status: 'completed', updated_at: '2026-12-18 14:40' }
+        ]
+      }
+    }
+  ];
+
   // ── Icon Helper (Lucide Vector SVGs via Components.icon) ──────
   function getIcon(name, size = 18) {
     if (typeof Components !== 'undefined' && typeof Components.icon === 'function') {
@@ -837,8 +1020,8 @@ const ScreenAD05 = (() => {
           </div>
           <div style="font-size:12.5px; margin-top:4px; line-height:1.5; color:var(--color-on-surface);">
             ${lang === 'mm'
-              ? `<strong>${deletedAccountNotice.userName_mm || deletedAccountNotice.userName}</strong> (${getMaskedEmailString(deletedAccountNotice.userEmail)}) အကောင့်အား ဖျက်သိမ်းပြီးပါပြီ။ နောင်လာမည့် ဘွတ်ကင် <strong>${deletedAccountNotice.cancelledCount}</strong> ခု ပယ်ဖျက်ပြီး ဆိုင်များထံ အသိပေးထားပါသည်။ ပြန်ပြင်၍ မရနိုင်ပါ။`
-              : `<strong>${deletedAccountNotice.userName || deletedAccountNotice.userName_mm}</strong> (${getMaskedEmailString(deletedAccountNotice.userEmail)}) has been deleted. ${deletedAccountNotice.cancelledCount} upcoming booking(s) cancelled and shops notified. This action cannot be undone.`}
+              ? `<strong>${deletedAccountNotice.userName_mm || deletedAccountNotice.userName}</strong> (${getMaskedEmailString(deletedAccountNotice.userEmail)}) အကောင့်အား ဖျက်သိမ်းပြီးပါပြီ။ နောင်လာမည့် ဘွတ်ကင် <strong>${deletedAccountNotice.cancelledCount}</strong> ခု ပယ်ဖျက်ပြီး ဆိုင်များထံ အသိပေးထားပါသည်။ ကိုယ်ရေးအချက်အလက်များကို <strong>၃၀ ရက်အတွင်း</strong> အပြီးတိုင် ဖျက်သိမ်းပါမည်။`
+              : `<strong>${deletedAccountNotice.userName || deletedAccountNotice.userName_mm}</strong> (${getMaskedEmailString(deletedAccountNotice.userEmail)}) has been deleted. ${deletedAccountNotice.cancelledCount} upcoming booking(s) cancelled and shops notified. Personal data will be permanently erased within <strong>30 days</strong>. This action cannot be undone.`}
           </div>
         </div>
         <button type="button" onclick="ScreenAD05.dismissDeletedBanner()" style="background:transparent; border:none; color:var(--color-error); cursor:pointer; padding:4px; border-radius:6px; display:inline-flex; align-items:center; justify-content:center; opacity:0.8; transition:opacity 0.15s; flex-shrink:0;" title="${lang === 'mm' ? 'ပိတ်ရန်' : 'Dismiss'}" aria-label="${lang === 'mm' ? 'ပိတ်ရန်' : 'Dismiss'}">
@@ -1215,16 +1398,35 @@ const ScreenAD05 = (() => {
       <div style="width:100%; margin:0; padding:0; font-family:'Inter',sans-serif;">
         ${Components.pageHeader(
           lang === 'mm' ? 'အသုံးပြုသူစီမံခန့်ခွဲမှု' : 'User Management',
-          lang === 'mm' ? 'အသုံးပြုသူ စာရင်းနှင့် စီမံခန့်ခွဲမှု' : 'User list and moderation'
+          lang === 'mm' ? 'အသုံးပြုသူ စာရင်းနှင့် ဧည့်သည်စုံစမ်းမှု စီမံခန့်ခွဲမှု' : 'Members and guest inquiry moderation'
         )}
 
+        ${(() => {
+          const pendingGuestApprovals = guestInquiries.filter(g => g.deletion_request.status === 'pending_approval').length;
+          return `
+            <div style="display:inline-flex; gap:4px; padding:4px; border-radius:10px; background:var(--color-surface-container-low); border:1px solid var(--color-outline-variant); margin-bottom:18px;">
+              <button type="button" onclick="ScreenAD05.setActiveTopTab('members')" style="padding:8px 16px; border-radius:8px; border:none; font-size:13px; font-weight:700; cursor:pointer; display:inline-flex; align-items:center; gap:6px; background:${activeTopTab === 'members' ? 'var(--color-surface)' : 'transparent'}; color:${activeTopTab === 'members' ? 'var(--color-primary)' : 'var(--color-outline)'}; box-shadow:${activeTopTab === 'members' ? '0 1px 4px rgba(15,23,42,0.08)' : 'none'};">
+                ${getIcon('users', 14)}
+                <span>${lang === 'mm' ? 'အသင်းဝင်များ' : 'Members'}</span>
+                <span style="font-size:11px; padding:1px 6px; border-radius:9999px; background:var(--color-surface-container-high); color:var(--color-on-surface-variant);">${userList.length}</span>
+              </button>
+              <button type="button" onclick="ScreenAD05.setActiveTopTab('guest_inquiries')" style="padding:8px 16px; border-radius:8px; border:none; font-size:13px; font-weight:700; cursor:pointer; display:inline-flex; align-items:center; gap:6px; background:${activeTopTab === 'guest_inquiries' ? 'var(--color-surface)' : 'transparent'}; color:${activeTopTab === 'guest_inquiries' ? 'var(--color-primary)' : 'var(--color-outline)'}; box-shadow:${activeTopTab === 'guest_inquiries' ? '0 1px 4px rgba(15,23,42,0.08)' : 'none'};">
+                ${getIcon('shield', 14)}
+                <span>${lang === 'mm' ? 'ဧည့်သည်စုံစမ်းမှုများ' : 'Guest Inquiries'}</span>
+                ${pendingGuestApprovals > 0
+                  ? `<span style="font-size:11px; padding:1px 6px; border-radius:9999px; background:var(--color-warning-container); color:#92400e;">${pendingGuestApprovals} ${lang === 'mm' ? 'စောင့်ဆိုင်းဆဲ' : 'pending'}</span>`
+                  : `<span style="font-size:11px; padding:1px 6px; border-radius:9999px; background:var(--color-surface-container-high); color:var(--color-on-surface-variant);">${guestInquiries.length}</span>`}
+              </button>
+            </div>
+          `;
+        })()}
+
         ${deletedBannerHtml}
-        ${filterBarHtml}
-        ${tableHtml}
+        ${activeTopTab === 'members' ? `${filterBarHtml}${tableHtml}` : renderGuestInquiriesPanel(lang)}
       </div>
 
-      <div id="ad05-drawer-container">${drawerHtml}</div>
-      <div id="ad05-resv-modal-container">${resvModalHtml}</div>
+      <div id="ad05-drawer-container">${activeTopTab === 'members' ? drawerHtml : ''}</div>
+      <div id="ad05-resv-modal-container">${activeTopTab === 'members' ? resvModalHtml : ''}</div>
     `;
 
     App.renderAdminPage('admin', I18n.t('sidebar_users'), content);
@@ -1778,22 +1980,7 @@ const ScreenAD05 = (() => {
                   </div>
                 </div>
 
-                <div style="height:1px; background:var(--color-outline-variant);"></div>
-
-                <!-- 3. Course & Price (Unified Key-Value) -->
-                <div>
-                  <div style="font-size:11px; font-weight:700; color:var(--color-outline); letter-spacing:0.05em; text-transform:uppercase;">
-                    ${lang === 'mm' ? 'ရွေးချယ်ထားသော မီနူးနှင့် ဈေးနှုန်း' : 'Selected Course & Price'}
-                  </div>
-                  <div style="display:flex; align-items:baseline; justify-content:space-between; gap:16px; margin-top:4px; flex-wrap:wrap;">
-                    <div style="font-size:14px; font-weight:600; color:var(--color-on-surface);">
-                      ${resv.course}
-                    </div>
-                    <div style="font-size:18px; font-weight:800; font-family:'Outfit',sans-serif; color:var(--color-primary);">
-                      ${(resv.amountMMK || 0).toLocaleString()} MMK
-                    </div>
-                  </div>
-                </div>
+                <!-- 3. Course & Price removed per r262 AD-05 design alignment -->
 
                 <!-- 4. Notes / Cancellation Reason -->
                 ${resv.cancelReason ? `
@@ -2239,21 +2426,21 @@ const ScreenAD05 = (() => {
               ${lang === 'mm' ? 'အကောင့် ဖျက်သိမ်းခြင်း' : 'Delete Account'}
             </div>
             <div style="font-size:12px; color:var(--color-outline);">
-              ${lang === 'mm' ? 'အပြီးတိုင် ဖျက်သိမ်းခြင်း · နောင်လာမည့် ဘွတ်ကင်များ ပယ်ဖျက်ခြင်း' : 'Permanent erasure · Future bookings cancelled · Shops notified'}
+              ${lang === 'mm' ? 'နောင်လာမည့် ဘွတ်ကင်များ ပယ်ဖျက်ခြင်း · ၃၀ ရက်အတွင်း ကိုယ်ရေးအချက်အလက် အပြီးတိုင် ဖျက်သိမ်းခြင်း' : 'Future bookings cancelled · Personal data permanently erased within 30 days'}
             </div>
           </div>
         </div>
 
         <div style="padding:20px 24px;">
-          <!-- Pre-Warning per BD §3.32.1(3) -->
+          <!-- Pre-Warning per BD §3.32.1(3) & r262 30-day erasure -->
           <div style="padding:14px; background:var(--color-error-container); border:1px solid var(--color-error-container); border-radius:8px; font-size:12.5px; color:var(--color-error); margin-bottom:14px; line-height:1.5;">
             <div style="font-weight:700; font-family:'Outfit',sans-serif; font-size:13px; margin-bottom:4px; display:flex; align-items:center; gap:6px;">
               ${getIcon('alertTriangle', 15)} ${lang === 'mm' ? 'ကြိုတင်သတိပေးချက်' : 'Account Deletion Notice'}
             </div>
             <div>
               ${lang === 'mm'
-                ? `နောင်လာမည့် ဘွတ်ကင် <strong>${upcomingResvs.length}</strong> ခု ပယ်ဖျက်မည် (ဖျက်သိမ်းခမရှိ)။ ဆိုင်များနှင့် အသုံးပြုသူထံ အသိပေးပြီး မှတ်တမ်းဟောင်းများကို အမည်ဖျက် သိမ်းဆည်းပါမည်။`
-                : `Upcoming <strong>${upcomingResvs.length}</strong> booking(s) will be cancelled (no fee). Shops & user will be notified. Past records will be anonymized.`}
+                ? `နောင်လာမည့် ဘွတ်ကင် <strong>${upcomingResvs.length}</strong> ခု ပယ်ဖျက်မည် (ဖျက်သိမ်းခမရှိ)။ ဆိုင်များနှင့် အသုံးပြုသူထံ အသိပေးပြီး ကိုယ်ရေးအချက်အလက်များကို <strong>၃၀ ရက်အတွင်း အပြီးတိုင် ဖျက်သိမ်း</strong>ပါမည်။ မှတ်တမ်းဟောင်းများကို အမည်ဖျက် သိမ်းဆည်းပါမည်။`
+                : `Upcoming <strong>${upcomingResvs.length}</strong> booking(s) will be cancelled (no fee). Shops &amp; user will be notified. Personal data will be <strong>permanently erased within 30 days</strong>, and past records will be anonymized.`}
             </div>
 
             ${upcomingResvs.length > 0 ? `
@@ -2360,7 +2547,7 @@ const ScreenAD05 = (() => {
     showToast('info', lang === 'mm' ? 'အသိပေးချက် ပို့ပြီးပါပြီ' : 'Notification Sent', lang === 'mm' ? `အကောင့်ဖျက်သိမ်းကြောင်း အတည်ပြုချက် အီးမေးလ် ပေးပို့ပြီးပါပြီ` : `Confirmation email dispatched to ${user.email}`);
 
     document.getElementById('ad05-action-modal')?.remove();
-    showToast('warning', 'Account Anonymized', lang === 'mm' ? 'အကောင့်ကို အပြီးတိုင် ဖျက်သိမ်းပြီး အမည်မဖော်ဘဲ ထားရှိပါသည်' : 'Account marked deleted. Future bookings cancelled & anonymized.');
+    showToast('warning', lang === 'mm' ? 'အကောင့် ဖျက်သိမ်းပြီးပါပြီ' : 'Account Scheduled for Erasure', lang === 'mm' ? 'နောင်လာမည့် ဘွတ်ကင်များ ပယ်ဖျက်ပြီး ၃၀ ရက်အတွင်း ကိုယ်ရေးအချက်အလက်များကို အပြီးတိုင် ဖျက်သိမ်းပါမည်။' : 'Future bookings cancelled. Personal data will be permanently erased within 30 days.');
     render();
   }
 
@@ -2573,6 +2760,674 @@ const ScreenAD05 = (() => {
     }
   }
 
+  // ── Guest Inquiry Tab (r262 AD-05) ────────────────────────────
+  function escHtml(v) {
+    return String(v == null ? '' : v)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
+  function getGuestChannelBadge(channel, lang) {
+    if (channel === 'online') {
+      return renderBadge('info', 'globe', lang === 'mm' ? 'အွန်လိုင်းဧည့်သည်' : 'Online Guest');
+    }
+    if (channel === 'phone') {
+      return renderBadge('warning', 'phone', lang === 'mm' ? 'ဖုန်းဘွတ်ကင်' : 'Phone Booking');
+    }
+    return renderBadge('neutral', 'store', lang === 'mm' ? 'လမ်းလျှောက်ဝင်' : 'Walk-in');
+  }
+
+  function getGuestVerificationBadge(status, lang) {
+    if (status === 'verified') {
+      return renderBadge('success', 'checkCircle', lang === 'mm' ? 'အတည်ပြုပြီး' : 'Verified');
+    }
+    return renderBadge('warning', 'clock', lang === 'mm' ? 'စစ်ဆေးဆဲ' : 'Verifying');
+  }
+
+  function getGuestDeletionStatusBadge(status, lang) {
+    if (status === 'pending_approval') {
+      return renderBadge('warning', 'clock', lang === 'mm' ? '၂ ဦးမြောက် အတည်ပြုရန် စောင့်ဆိုင်းဆဲ' : 'Pending 2nd Approval');
+    }
+    if (status === 'approved') {
+      return renderBadge('error', 'shield', lang === 'mm' ? 'ဖျက်သိမ်းရန် အတည်ပြုပြီး' : 'Approved for Erasure');
+    }
+    if (status === 'returned') {
+      return renderBadge('info', 'refresh', lang === 'mm' ? 'ပြန်လည်ပေးပို့ပြီး' : 'Returned');
+    }
+    return renderBadge('neutral', 'info', lang === 'mm' ? 'တောင်းဆိုမှု မရှိသေးပါ' : 'No Deletion Request');
+  }
+
+  function getStorageStatusBadge(status, lang) {
+    if (status === 'completed') {
+      return renderBadge('success', 'checkCircle', lang === 'mm' ? 'ပြီးစီးပြီး' : 'Completed');
+    }
+    if (status === 'in_progress') {
+      return renderBadge('info', 'clock', lang === 'mm' ? 'လုပ်ဆောင်ဆဲ' : 'In Progress');
+    }
+    if (status === 'failed') {
+      return renderBadge('error', 'alertTriangle', lang === 'mm' ? 'မအောင်မြင်ပါ' : 'Failed');
+    }
+    return renderBadge('neutral', 'clock', lang === 'mm' ? 'စောင့်ဆိုင်းဆဲ' : 'Pending');
+  }
+
+  function getFilteredGuestInquiries() {
+    const q = guestSearchBookingNo.trim().toLowerCase();
+    return guestInquiries.filter(item => {
+      if (guestChannelFilter !== 'ALL' && item.channel !== guestChannelFilter) return false;
+      if (q) {
+        const hay = `${item.bookingNo} ${item.shopName} ${item.shopName_mm || ''}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+  }
+
+  function renderGuestInquiriesPanel(lang) {
+    const filtered = getFilteredGuestInquiries();
+    const activeCase = filtered.find(g => g.id === selectedGuestCaseId) || filtered[0] || null;
+    if (activeCase && activeCase.id !== selectedGuestCaseId) {
+      selectedGuestCaseId = activeCase.id;
+    }
+
+    const filterBar = `
+      <div class="ad05-filter-container" style="margin-bottom:16px;">
+        <div class="ad05-filter-row" style="display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap;">
+          <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+            <div style="position:relative; width:250px;">
+              <span style="position:absolute; left:12px; top:50%; transform:translateY(-50%); color:var(--color-outline); display:flex; pointer-events:none;">${getIcon('search', 15)}</span>
+              <input type="text" id="ad05-guest-search" class="form-input" value="${escHtml(guestSearchBookingNo)}" oninput="ScreenAD05.setGuestSearchBookingNo(this.value)" placeholder="${lang === 'mm' ? 'ဘွတ်ကင်နံပါတ်ဖြင့် ရှာရန် (BKG-...)' : 'Lookup Booking No. (BKG-...)'}" style="width:100%; box-sizing:border-box; padding-left:36px; height:36px; font-size:13px; border-radius:8px; border:1px solid var(--color-outline-variant); background:var(--color-surface);">
+            </div>
+            <select id="ad05-guest-channel" class="form-select" onchange="ScreenAD05.setGuestChannelFilter(this.value)" style="height:36px; font-size:13px; padding:0 12px; border-radius:8px; border:1px solid var(--color-outline-variant); background:var(--color-surface);">
+              <option value="ALL" ${guestChannelFilter === 'ALL' ? 'selected' : ''}>${lang === 'mm' ? 'ချန်နယ်အားလုံး' : 'All Channels'}</option>
+              <option value="online" ${guestChannelFilter === 'online' ? 'selected' : ''}>${lang === 'mm' ? 'အွန်လိုင်းဧည့်သည်' : 'Online Guest'}</option>
+              <option value="phone" ${guestChannelFilter === 'phone' ? 'selected' : ''}>${lang === 'mm' ? 'ဖုန်းဘွတ်ကင်' : 'Phone Booking'}</option>
+              <option value="walk_in" ${guestChannelFilter === 'walk_in' ? 'selected' : ''}>${lang === 'mm' ? 'လမ်းလျှောက်ဝင်' : 'Walk-in'}</option>
+            </select>
+          </div>
+          <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+            <label style="display:inline-flex; align-items:center; gap:6px; font-size:12px; color:var(--color-on-surface-variant); background:var(--color-surface-container-low); padding:4px 10px; border-radius:8px; border:1px solid var(--color-outline-variant);">
+              ${getIcon('users', 13)}
+              <span>${lang === 'mm' ? 'ဒီမို လုပ်ဆောင်သူ' : 'Demo Operator'}:</span>
+              <select class="form-select" onchange="ScreenAD05.setCurrentOperatorId(this.value)" style="height:26px; font-size:12px; padding:0 8px; border-radius:6px; border:1px solid var(--color-outline-variant); background:var(--color-surface);">
+                ${demoOperators.map(op => `<option value="${op.id}" ${currentOperatorId === op.id ? 'selected' : ''}>${op.name}</option>`).join('')}
+              </select>
+            </label>
+            <button type="button" class="btn btn-primary btn-sm" onclick="ScreenAD05.openNewGuestInquiryModal()" style="height:36px; padding:0 14px; border-radius:8px; font-size:12.5px; font-weight:700; display:inline-flex; align-items:center; gap:6px;">
+              ${getIcon('plus', 14)} ${lang === 'mm' ? 'စုံစမ်းမှုအသစ်' : 'New Inquiry'}
+            </button>
+          </div>
+        </div>
+      </div>
+    `;
+
+    const listHtml = filtered.length === 0
+      ? `<div style="padding:32px 16px; text-align:center; color:var(--color-outline); font-size:13px;">
+          ${lang === 'mm' ? 'ကိုက်ညီသော ဘွတ်ကင်နံပါတ် မတွေ့ပါ။' : 'No guest inquiry cases match your booking lookup.'}
+        </div>`
+      : filtered.map(item => {
+          const isSelected = activeCase && activeCase.id === item.id;
+          const req = item.deletion_request;
+          return `
+            <button type="button" onclick="ScreenAD05.selectGuestCase('${item.id}')" style="width:100%; text-align:left; padding:12px 14px; border:none; border-bottom:1px solid var(--color-outline-variant); background:${isSelected ? 'var(--color-primary-container, rgba(37,99,235,0.08))' : 'var(--color-surface)'}; cursor:pointer; display:flex; flex-direction:column; gap:6px; border-left:3px solid ${isSelected ? 'var(--color-primary)' : 'transparent'};">
+              <div style="display:flex; align-items:center; justify-content:space-between; gap:8px;">
+                <span style="font-family:'JetBrains Mono',monospace; font-size:13px; font-weight:700; color:var(--color-primary);">${escHtml(item.bookingNo)}</span>
+                ${getGuestVerificationBadge(item.verification_status, lang)}
+              </div>
+              <div style="font-size:12.5px; font-weight:600; color:var(--color-on-surface);">
+                ${lang === 'mm' ? escHtml(item.shopName_mm || item.shopName) : escHtml(item.shopName)}
+              </div>
+              <div style="display:flex; align-items:center; justify-content:space-between; gap:6px; flex-wrap:wrap;">
+                ${getGuestChannelBadge(item.channel, lang)}
+                ${req.status === 'pending_approval'
+                  ? `<span style="font-size:11px; font-weight:700; color:#92400e;">${lang === 'mm' ? 'အတည်ပြုရန်ကျန်' : 'Needs 2nd Approval'}</span>`
+                  : req.status === 'approved' && req.storage_tasks.some(t => t.status === 'failed')
+                  ? `<span style="font-size:11px; font-weight:700; color:var(--color-error);">${lang === 'mm' ? 'Retry လိုအပ်' : 'Storage Failed'}</span>`
+                  : req.status === 'approved' && req.completed_at
+                  ? `<span style="font-size:11px; font-weight:700; color:var(--color-secondary);">${lang === 'mm' ? 'ဖျက်ပြီး' : 'Erased'}</span>`
+                  : `<span style="font-size:11px; color:var(--color-outline);">${escHtml(item.createdAt.slice(0, 10))}</span>`}
+              </div>
+            </button>
+          `;
+        }).join('');
+
+    const detailHtml = !activeCase
+      ? `<div style="padding:48px 24px; text-align:center; color:var(--color-outline); font-size:13.5px;">
+          ${lang === 'mm' ? 'အသေးစိတ်ကြည့်ရန် ဘယ်ဘက်မှ ဧည့်သည်စုံစမ်းမှုတစ်ခုကို ရွေးချယ်ပါ။' : 'Select a guest inquiry case from the list to view masked data and deletion status.'}
+        </div>`
+      : renderGuestCaseDetail(activeCase, lang);
+
+    return `
+      ${filterBar}
+      <div style="display:grid; grid-template-columns:minmax(290px, 340px) minmax(0, 1fr); gap:16px; align-items:start;">
+        <div class="card" style="overflow:hidden; border:1px solid var(--color-outline-variant); border-radius:12px; background:var(--color-surface);">
+          <div style="padding:12px 14px; border-bottom:1px solid var(--color-outline-variant); background:var(--color-surface-container-low); display:flex; align-items:center; justify-content:space-between;">
+            <span style="font-size:12px; font-weight:700; text-transform:uppercase; letter-spacing:0.04em; color:var(--color-on-surface-variant);">
+              ${lang === 'mm' ? 'စုံစမ်းမှု စာရင်း' : 'Inquiry Cases'}
+            </span>
+            <span style="font-size:12px; font-weight:700; color:var(--color-primary);">${filtered.length}</span>
+          </div>
+          <div>${listHtml}</div>
+        </div>
+
+        <div class="card" style="overflow:hidden; border:1px solid var(--color-outline-variant); border-radius:12px; background:var(--color-surface);">
+          ${detailHtml}
+        </div>
+      </div>
+    `;
+  }
+
+  function renderGuestCaseDetail(item, lang) {
+    const req = item.deletion_request;
+    const isNameRevealed = revealedGuestFields.has(`${item.id}:name`);
+    const isPhoneRevealed = revealedGuestFields.has(`${item.id}:phone`);
+    const isEmailRevealed = revealedGuestFields.has(`${item.id}:email`);
+    const isSameOperator = req.requested_by && req.requested_by === currentOperatorId;
+
+    const piiRow = (label, field, rawVal, maskedVal, isRevealed) => `
+      <div style="display:flex; align-items:center; justify-content:space-between; gap:12px; padding:10px 12px; border-radius:8px; background:var(--color-surface-container-low); border:1px solid var(--color-outline-variant);">
+        <span style="font-size:12px; font-weight:600; color:var(--color-outline); min-width:90px;">${label}</span>
+        <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap; justify-content:flex-end;">
+          ${Components.maskedField({
+            value: isRevealed ? escHtml(rawVal) : escHtml(maskedVal),
+            revealed: isRevealed,
+            label: lang === 'mm' ? 'ဖွင့်ကြည့်ရန်' : 'Reveal',
+            onReveal: isRevealed ? '' : `ScreenAD05.openRevealGuestPiiModal('${item.id}', '${field}')`
+          })}
+          ${isRevealed ? `<button type="button" class="btn btn-ghost btn-sm" style="height:24px; padding:0 8px; font-size:11px; border:1px solid var(--color-outline-variant);" onclick="ScreenAD05.remaskGuestField('${item.id}', '${field}')">${lang === 'mm' ? 'ပြန်ဖုံးမည်' : 'Re-mask'}</button>` : ''}
+        </div>
+      </div>
+    `;
+
+    // 2-person approval section
+    let approvalHtml = '';
+    if (req.status === 'none') {
+      approvalHtml = `
+        <div style="display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; padding:14px; border-radius:10px; background:var(--color-surface-container-low); border:1px solid var(--color-outline-variant);">
+          <div style="font-size:13px; color:var(--color-on-surface-variant);">
+            ${lang === 'mm' ? 'ဧည့်သည်အချက်အလက် ဖျက်သိမ်းရန် တောင်းဆိုမှု မရှိသေးပါ။ (၂ ဦး အတည်ပြုမှု လိုအပ်သည်)' : 'No erasure request submitted yet. Deletion requires 2-person approval before processing.'}
+          </div>
+          <button type="button" class="btn btn-danger btn-sm" onclick="ScreenAD05.openGuestDeletionRequestModal('${item.id}')" style="height:34px; padding:0 14px; border-radius:8px; font-weight:700; display:inline-flex; align-items:center; gap:6px;">
+            ${getIcon('trash', 14)} ${lang === 'mm' ? 'ဖျက်သိမ်းရန် တောင်းဆိုမည်' : 'Request Deletion'}
+          </button>
+        </div>
+      `;
+    } else if (req.status === 'pending_approval') {
+      approvalHtml = `
+        <div style="display:flex; flex-direction:column; gap:12px; padding:14px; border-radius:10px; background:var(--color-warning-container, #fef3c7); border:1px solid #f59e0b;">
+          <div style="display:flex; align-items:flex-start; justify-content:space-between; gap:12px; flex-wrap:wrap;">
+            <div>
+              <div style="font-size:13.5px; font-weight:700; color:#92400e;">
+                ${lang === 'mm' ? '၂ ဦးမြောက် အတည်ပြုရန် စောင့်ဆိုင်းနေပါသည်' : 'Awaiting 2nd Approver Review'}
+              </div>
+              <div style="font-size:12px; color:#78350f; margin-top:4px; line-height:1.5;">
+                <strong>${lang === 'mm' ? 'တောင်းဆိုသူ' : 'Requested By'}:</strong> ${escHtml(getOperatorName(req.requested_by))} · ${escHtml(req.requested_at)}<br>
+                <strong>${lang === 'mm' ? 'အကြောင်းရင်း' : 'Reason'}:</strong> ${escHtml(req.request_reason)}<br>
+                <strong>${lang === 'mm' ? '၃၀ ရက် နောက်ဆုံးရက်' : '30-Day Deadline'}:</strong> <span style="font-family:'JetBrains Mono',monospace;">${escHtml(req.deadline || '—')}</span>
+              </div>
+            </div>
+          </div>
+          ${isSameOperator ? Components.errorBanner({
+            code: 'SELF_APPROVAL_BLOCKED',
+            requestId: 'demo-2p-guard',
+            message: 'You submitted this deletion request. Switch Demo Operator to a different approver (adm-002) to approve or return.',
+            messageMm: 'ဤတောင်းဆိုမှုကို သင်ကိုယ်တိုင် တင်သွင်းထားပါသည်။ အတည်ပြုရန်/ပြန်ပို့ရန် ဒီမို လုပ်ဆောင်သူကို အခြားအတည်ပြုသူ (adm-002) သို့ ပြောင်းပါ။'
+          }) : ''}
+          <div style="display:flex; align-items:center; gap:10px; justify-content:flex-end; flex-wrap:wrap;">
+            <button type="button" class="btn btn-ghost btn-sm" onclick="ScreenAD05.openReturnGuestDeletionModal('${item.id}')" style="height:34px; padding:0 14px; border-radius:8px; border:1px solid #d97706; background:var(--color-surface); color:#92400e; font-weight:700;">
+              ${getIcon('refresh', 13)} ${lang === 'mm' ? 'ပြန်လည်ပေးပို့မည်' : 'Return'}
+            </button>
+            <button type="button" class="btn btn-danger btn-sm" onclick="ScreenAD05.approveGuestDeletionRequest('${item.id}')" style="height:34px; padding:0 16px; border-radius:8px; font-weight:700; display:inline-flex; align-items:center; gap:6px; opacity:${isSameOperator ? '0.6' : '1'};">
+              ${getIcon('checkCircle', 14)} ${lang === 'mm' ? 'အတည်ပြုပြီး ဖျက်မည်' : 'Approve'}
+            </button>
+          </div>
+        </div>
+      `;
+    } else if (req.status === 'returned') {
+      approvalHtml = `
+        <div style="display:flex; flex-direction:column; gap:10px; padding:14px; border-radius:10px; background:var(--color-surface-container-low); border:1px solid var(--color-primary);">
+          <div style="font-size:13px; font-weight:700; color:var(--color-primary);">
+            ${lang === 'mm' ? 'တောင်းဆိုမှုအား ပြန်လည်ပေးပို့ထားပါသည်' : 'Deletion Request Returned'}
+          </div>
+          <div style="font-size:12.5px; color:var(--color-on-surface-variant); line-height:1.5;">
+            <strong>${lang === 'mm' ? 'ပြန်ပို့သူ' : 'Returned By'}:</strong> ${escHtml(getOperatorName(req.returned_by))}<br>
+            <strong>${lang === 'mm' ? 'ပြန်ပို့ရသည့် အကြောင်းရင်း' : 'Return Reason'}:</strong> ${escHtml(req.return_reason)}
+          </div>
+          <div>
+            <button type="button" class="btn btn-danger btn-sm" onclick="ScreenAD05.openGuestDeletionRequestModal('${item.id}')" style="height:32px; padding:0 12px; border-radius:8px; font-weight:700;">
+              ${lang === 'mm' ? 'ပြန်လည် တောင်းဆိုမည်' : 'Resubmit Request'}
+            </button>
+          </div>
+        </div>
+      `;
+    } else if (req.status === 'approved') {
+      approvalHtml = `
+        <div style="display:flex; flex-direction:column; gap:12px;">
+          <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(150px, 1fr)); gap:10px; padding:12px 14px; border-radius:10px; background:var(--color-surface-container-low); border:1px solid var(--color-outline-variant); font-size:12px;">
+            <div>
+              <div style="color:var(--color-outline); font-weight:600;">${lang === 'mm' ? 'တောင်းဆိုသူ' : 'Requested By'}</div>
+              <div style="font-weight:700; color:var(--color-on-surface); margin-top:2px;">${escHtml(getOperatorName(req.requested_by))}</div>
+            </div>
+            <div>
+              <div style="color:var(--color-outline); font-weight:600;">${lang === 'mm' ? '၂ ဦးမြောက် အတည်ပြုသူ' : 'Approved By'}</div>
+              <div style="font-weight:700; color:var(--color-on-surface); margin-top:2px;">${escHtml(getOperatorName(req.approved_by))}</div>
+            </div>
+            <div>
+              <div style="color:var(--color-outline); font-weight:600;">${lang === 'mm' ? '၃၀ ရက် နောက်ဆုံးရက်' : 'Deadline (+30d)'}</div>
+              <div style="font-family:'JetBrains Mono',monospace; font-weight:700; color:var(--color-error); margin-top:2px;">${escHtml(req.deadline || '—')}</div>
+            </div>
+            <div>
+              <div style="color:var(--color-outline); font-weight:600;">${lang === 'mm' ? 'ပြီးစီးသည့်အချိန်' : 'Completed At'}</div>
+              <div style="font-family:'JetBrains Mono',monospace; font-weight:700; color:${req.completed_at ? 'var(--color-secondary)' : 'var(--color-outline)'}; margin-top:2px;">${escHtml(req.completed_at || (lang === 'mm' ? 'လုပ်ဆောင်ဆဲ' : 'In Progress'))}</div>
+            </div>
+          </div>
+
+          <!-- Per-Storage Deletion Tracker -->
+          <div style="border:1px solid var(--color-outline-variant); border-radius:10px; overflow:hidden;">
+            <div style="padding:10px 14px; background:var(--color-surface-container-low); border-bottom:1px solid var(--color-outline-variant); display:flex; align-items:center; gap:6px; font-size:12px; font-weight:700; text-transform:uppercase; letter-spacing:0.04em; color:var(--color-on-surface-variant);">
+              ${getIcon('database', 14)}
+              <span>${lang === 'mm' ? 'သိုလှောင်မှုနေရာအလိုက် ဖျက်သိမ်းမှု ခြေရာခံဇယား' : 'Per-Storage Deletion Tracker'}</span>
+            </div>
+            <div style="overflow-x:auto;">
+              <table style="width:100%; border-collapse:collapse; font-size:12.5px;">
+                <thead>
+                  <tr style="background:var(--color-surface); border-bottom:1px solid var(--color-outline-variant); text-align:left; color:var(--color-outline); font-size:11.5px; text-transform:uppercase;">
+                    <th style="padding:9px 14px;">${lang === 'mm' ? 'သိုလှောင်မှုနေရာ' : 'Storage Target'}</th>
+                    <th style="padding:9px 14px;">${lang === 'mm' ? 'အခြေအနေ' : 'Status'}</th>
+                    <th style="padding:9px 14px;">${lang === 'mm' ? 'နောက်ဆုံး အပ်ဒိတ်' : 'Updated At'}</th>
+                    <th style="padding:9px 14px; text-align:right;">${lang === 'mm' ? 'လုပ်ဆောင်ချက်' : 'Action'}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  ${req.storage_tasks.map((task, idx) => `
+                    <tr style="border-bottom:1px solid var(--color-outline-variant);">
+                      <td style="padding:10px 14px; font-weight:600; color:var(--color-on-surface);">${escHtml(task.target)}</td>
+                      <td style="padding:10px 14px;">${getStorageStatusBadge(task.status, lang)}</td>
+                      <td style="padding:10px 14px; font-family:'JetBrains Mono',monospace; font-size:11.5px; color:var(--color-outline);">${escHtml(task.updated_at)}</td>
+                      <td style="padding:10px 14px; text-align:right;">
+                        ${task.status === 'failed'
+                          ? `<button type="button" class="btn btn-danger btn-sm" onclick="ScreenAD05.retryGuestStorageTask('${item.id}', ${idx})" style="height:26px; padding:0 10px; font-size:11.5px; font-weight:700; border-radius:6px; display:inline-flex; align-items:center; gap:4px;">${getIcon('refresh', 12)} ${lang === 'mm' ? 'ပြန်လည်ကြိုးစားမည်' : 'Retry'}</button>`
+                          : `<span style="color:var(--color-outline); font-size:11.5px;">—</span>`}
+                      </td>
+                    </tr>
+                  `).join('')}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    return `
+      <div style="padding:18px 20px; border-bottom:1px solid var(--color-outline-variant); display:flex; align-items:flex-start; justify-content:space-between; gap:12px; flex-wrap:wrap;">
+        <div>
+          <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+            <span style="font-family:'JetBrains Mono',monospace; font-size:18px; font-weight:700; color:var(--color-primary);">${escHtml(item.bookingNo)}</span>
+            ${getGuestChannelBadge(item.channel, lang)}
+            ${getGuestVerificationBadge(item.verification_status, lang)}
+            ${getGuestDeletionStatusBadge(req.status, lang)}
+          </div>
+          <div style="font-size:13px; color:var(--color-on-surface-variant); margin-top:6px;">
+            <strong>${lang === 'mm' ? escHtml(item.shopName_mm || item.shopName) : escHtml(item.shopName)}</strong>
+            · ${escHtml(item.visitDate)} · ${item.guests} ${lang === 'mm' ? 'ဦး' : 'guests'}
+          </div>
+        </div>
+        <button type="button" class="btn btn-ghost btn-sm" onclick="ScreenAD05.toggleGuestVerification('${item.id}')" style="height:32px; padding:0 12px; border-radius:8px; border:1px solid var(--color-outline-variant); font-size:12px; font-weight:600; display:inline-flex; align-items:center; gap:6px;">
+          ${getIcon(item.verification_status === 'verified' ? 'clock' : 'checkCircle', 13)}
+          ${item.verification_status === 'verified'
+            ? (lang === 'mm' ? 'စစ်ဆေးဆဲသို့ ပြောင်းမည်' : 'Mark as Verifying')
+            : (lang === 'mm' ? 'အတည်ပြုပြီးသတ်မှတ်မည်' : 'Mark as Verified')}
+        </button>
+      </div>
+
+      <div style="padding:18px 20px; display:flex; flex-direction:column; gap:20px;">
+        <!-- Masked Personal Data -->
+        <div>
+          <div style="font-size:12px; font-weight:700; text-transform:uppercase; letter-spacing:0.04em; color:var(--color-outline); margin-bottom:10px; display:flex; align-items:center; gap:6px;">
+            ${getIcon('lock', 13)}
+            <span>${lang === 'mm' ? 'ဖုံးကွယ်ထားသော ကိုယ်ရေးအချက်အလက်များ (ဖွင့်ကြည့်လိုပါက အကြောင်းရင်း မှတ်တမ်းတင်ရမည်)' : 'Masked Personal Data (Reason Logged on Reveal)'}</span>
+          </div>
+          <div style="display:flex; flex-direction:column; gap:8px;">
+            ${piiRow(lang === 'mm' ? 'အမည်' : 'Guest Name', 'name', item.customerName, maskName(item.customerName), isNameRevealed)}
+            ${piiRow(lang === 'mm' ? 'ဖုန်းနံပါတ်' : 'Phone', 'phone', item.phone, maskPhone(item.phone), isPhoneRevealed)}
+            ${piiRow(lang === 'mm' ? 'အီးမေးလ်' : 'Email', 'email', item.email, maskEmail(item.email), isEmailRevealed)}
+          </div>
+          ${item.notes ? `<div style="margin-top:8px; font-size:12px; color:var(--color-outline);"><strong>${lang === 'mm' ? 'မှတ်ချက်' : 'Notes'}:</strong> ${escHtml(item.notes)}</div>` : ''}
+        </div>
+
+        <!-- 2-Person Deletion Approval & Storage Tracker -->
+        <div>
+          <div style="font-size:12px; font-weight:700; text-transform:uppercase; letter-spacing:0.04em; color:var(--color-outline); margin-bottom:10px; display:flex; align-items:center; gap:6px;">
+            ${getIcon('shield', 13)}
+            <span>${lang === 'mm' ? 'ဧည့်သည်အချက်အလက် ဖျက်သိမ်းခြင်း (၂ ဦး အတည်ပြုမှု)' : 'Guest Deletion Approval & Erasure Progress'}</span>
+          </div>
+          ${approvalHtml}
+        </div>
+
+        <!-- Reveal Audit Log -->
+        <div>
+          <div style="font-size:12px; font-weight:700; text-transform:uppercase; letter-spacing:0.04em; color:var(--color-outline); margin-bottom:8px; display:flex; align-items:center; gap:6px;">
+            ${getIcon('clipboard', 13)}
+            <span>${lang === 'mm' ? 'ဖွင့်ကြည့်မှု မှတ်တမ်း' : 'PII Reveal Log'} (${item.reveal_log.length})</span>
+          </div>
+          ${item.reveal_log.length === 0
+            ? `<div style="font-size:12px; color:var(--color-outline); font-style:italic;">${lang === 'mm' ? 'ကိုယ်ရေးအချက်အလက် ဖွင့်ကြည့်မှု မှတ်တမ်း မရှိသေးပါ။' : 'No PII reveal events logged yet.'}</div>`
+            : `<div style="display:flex; flex-direction:column; gap:6px;">
+                ${item.reveal_log.slice().reverse().map(entry => `
+                  <div style="padding:8px 12px; border-radius:8px; background:var(--color-surface-container-low); border:1px solid var(--color-outline-variant); font-size:12px; display:flex; justify-content:space-between; gap:10px; flex-wrap:wrap;">
+                    <div><strong>${escHtml(entry.field.toUpperCase())}</strong> · ${escHtml(getOperatorName(entry.by))} — <span style="color:var(--color-on-surface-variant);">${escHtml(entry.reason)}</span></div>
+                    <span style="font-family:'JetBrains Mono',monospace; font-size:11px; color:var(--color-outline);">${escHtml(entry.at)}</span>
+                  </div>
+                `).join('')}
+              </div>`}
+        </div>
+      </div>
+    `;
+  }
+
+  function setActiveTopTab(tab) {
+    activeTopTab = tab === 'guest_inquiries' ? 'guest_inquiries' : 'members';
+    if (activeTopTab === 'guest_inquiries') {
+      selectedDrawerUserId = null;
+      selectedReservationId = null;
+    }
+    render();
+  }
+
+  function setGuestSearchBookingNo(val) {
+    guestSearchBookingNo = String(val || '');
+    render();
+    const el = document.getElementById('ad05-guest-search');
+    if (el) { el.focus(); el.setSelectionRange(el.value.length, el.value.length); }
+  }
+
+  function setGuestChannelFilter(val) {
+    guestChannelFilter = val || 'ALL';
+    render();
+  }
+
+  function selectGuestCase(caseId) {
+    selectedGuestCaseId = caseId;
+    render();
+  }
+
+  function setCurrentOperatorId(opId) {
+    currentOperatorId = opId || 'adm-001';
+    render();
+  }
+
+  function toggleGuestVerification(caseId) {
+    const item = guestInquiries.find(g => g.id === caseId);
+    if (!item) return;
+    item.verification_status = item.verification_status === 'verified' ? 'verifying' : 'verified';
+    logAudit('guest_verification_update', 'privacy', item.bookingNo, `Verification status set to ${item.verification_status}`, item.id, 'info');
+    Components.toast({
+      type: 'success',
+      title: I18n.getLang() === 'mm' ? 'စစ်ဆေးမှု အခြေအနေ ပြောင်းပြီးပါပြီ' : 'Verification Updated',
+      message: `${item.bookingNo} → ${item.verification_status === 'verified' ? 'Verified' : 'Verifying'}`
+    });
+    render();
+  }
+
+  function openRevealGuestPiiModal(caseId, field) {
+    const item = guestInquiries.find(g => g.id === caseId);
+    if (!item) return;
+    const isMm = I18n.getLang() === 'mm';
+    const labelMap = { name: isMm ? 'အမည်' : 'Guest Name', phone: isMm ? 'ဖုန်းနံပါတ်' : 'Phone', email: isMm ? 'အီးမေးလ်' : 'Email' };
+    Components.revealPiiModal({
+      title: isMm ? 'ဧည့်သည် ကိုယ်ရေးအချက်အလက် ဖွင့်ကြည့်ရန်' : 'Reveal Guest Personal Data',
+      targetLabel: `${item.bookingNo} · ${labelMap[field] || field}`,
+      onConfirm: `ScreenAD05.confirmRevealGuestPii('${caseId}', '${field}', r)`
+    });
+  }
+
+  function confirmRevealGuestPii(caseId, field, reason) {
+    const item = guestInquiries.find(g => g.id === caseId);
+    if (!item) return;
+    revealedGuestFields.add(`${caseId}:${field}`);
+    const now = new Date().toISOString().replace('T', ' ').slice(0, 16);
+    item.reveal_log.push({ field, by: currentOperatorId, reason: String(reason || '').trim(), at: now });
+    logAudit('guest_pii_reveal', 'privacy', item.bookingNo, `Revealed ${field}: ${reason}`, item.id, 'warning');
+    Components.toast({
+      type: 'info',
+      title: I18n.getLang() === 'mm' ? 'မှတ်တမ်းတင်ပြီး ဖွင့်ပြပြီးပါပြီ' : 'Access Logged & Revealed',
+      message: `${item.bookingNo} (${field}) revealed by ${getOperatorName(currentOperatorId)}`
+    });
+    render();
+  }
+
+  function remaskGuestField(caseId, field) {
+    revealedGuestFields.delete(`${caseId}:${field}`);
+    render();
+  }
+
+  function openNewGuestInquiryModal() {
+    const lang = I18n.getLang();
+    const existing = document.getElementById('ad05-guest-modal');
+    if (existing) existing.remove();
+    const wrap = document.createElement('div');
+    wrap.innerHTML = `<div id="ad05-guest-modal" style="position:fixed; inset:0; z-index:9600; background:rgba(15,23,42,0.5); display:flex; align-items:center; justify-content:center; padding:16px;" onclick="if(event.target===this)this.remove();">
+      <div style="background:var(--color-surface); border-radius:14px; border:1px solid var(--color-outline-variant); width:100%; max-width:460px; padding:22px; box-shadow:0 20px 50px rgba(0,0,0,0.2);">
+        <h3 style="margin:0 0 14px; font-size:17px; font-weight:700; color:var(--color-on-surface);">${lang === 'mm' ? 'ဧည့်သည်စုံစမ်းမှု အသစ်ထည့်ရန်' : 'New Guest Inquiry Case'}</h3>
+        <div style="display:flex; flex-direction:column; gap:10px; font-size:13px;">
+          <label>${lang === 'mm' ? 'ဘွတ်ကင်နံပါတ် *' : 'Booking Number *'}
+            <input id="gq-new-no" class="form-input" placeholder="BKG-2026-8950" style="width:100%; box-sizing:border-box; margin-top:4px; height:36px; padding:0 10px; border-radius:8px; border:1px solid var(--color-outline-variant);">
+          </label>
+          <label>${lang === 'mm' ? 'ချန်နယ်' : 'Channel'}
+            <select id="gq-new-channel" class="form-select" style="width:100%; margin-top:4px; height:36px; padding:0 10px; border-radius:8px; border:1px solid var(--color-outline-variant);">
+              <option value="online">${lang === 'mm' ? 'အွန်လိုင်းဧည့်သည်' : 'Online Guest'}</option>
+              <option value="phone">${lang === 'mm' ? 'ဖုန်းဘွတ်ကင်' : 'Phone Booking'}</option>
+              <option value="walk_in">${lang === 'mm' ? 'လမ်းလျှောက်ဝင်' : 'Walk-in'}</option>
+            </select>
+          </label>
+          <label>${lang === 'mm' ? 'ဆိုင်အမည် *' : 'Shop Name *'}
+            <input id="gq-new-shop" class="form-input" placeholder="Golden Duck Restaurant" style="width:100%; box-sizing:border-box; margin-top:4px; height:36px; padding:0 10px; border-radius:8px; border:1px solid var(--color-outline-variant);">
+          </label>
+          <label>${lang === 'mm' ? 'ဧည့်သည်အမည်' : 'Guest Name'}
+            <input id="gq-new-name" class="form-input" placeholder="Zaw Min" style="width:100%; box-sizing:border-box; margin-top:4px; height:36px; padding:0 10px; border-radius:8px; border:1px solid var(--color-outline-variant);">
+          </label>
+          <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
+            <label>${lang === 'mm' ? 'ဖုန်း' : 'Phone'}
+              <input id="gq-new-phone" class="form-input" placeholder="+95 9 ..." style="width:100%; box-sizing:border-box; margin-top:4px; height:36px; padding:0 10px; border-radius:8px; border:1px solid var(--color-outline-variant);">
+            </label>
+            <label>${lang === 'mm' ? 'အီးမေးလ်' : 'Email'}
+              <input id="gq-new-email" class="form-input" placeholder="guest@example.com" style="width:100%; box-sizing:border-box; margin-top:4px; height:36px; padding:0 10px; border-radius:8px; border:1px solid var(--color-outline-variant);">
+            </label>
+          </div>
+        </div>
+        <div style="display:flex; justify-content:flex-end; gap:8px; margin-top:18px;">
+          <button type="button" class="btn btn-ghost btn-sm" onclick="document.getElementById('ad05-guest-modal').remove();">${lang === 'mm' ? 'ပယ်ဖျက်မည်' : 'Cancel'}</button>
+          <button type="button" class="btn btn-primary btn-sm" onclick="ScreenAD05.submitNewGuestInquiry()">${lang === 'mm' ? 'သိမ်းဆည်းမည်' : 'Create Case'}</button>
+        </div>
+      </div>
+    </div>`;
+    document.body.appendChild(wrap.firstElementChild);
+  }
+
+  function submitNewGuestInquiry() {
+    const bookingNo = (document.getElementById('gq-new-no')?.value || '').trim();
+    const channel = document.getElementById('gq-new-channel')?.value || 'online';
+    const shopName = (document.getElementById('gq-new-shop')?.value || '').trim();
+    if (!bookingNo || !shopName) {
+      Components.toast({ type: 'error', code: 'VALIDATION_REQUIRED', requestId: Components.makeRequestId(), title: 'Missing Fields', message: 'Booking Number and Shop Name are required.' });
+      return;
+    }
+    const now = new Date().toISOString().replace('T', ' ').slice(0, 16);
+    const id = 'gq-' + Date.now().toString(36);
+    guestInquiries.unshift({
+      id,
+      bookingNo,
+      channel,
+      shopName,
+      shopName_mm: shopName,
+      visitDate: now,
+      guests: 2,
+      customerName: (document.getElementById('gq-new-name')?.value || 'Guest').trim(),
+      phone: (document.getElementById('gq-new-phone')?.value || '+95 9 000 000 000').trim(),
+      email: (document.getElementById('gq-new-email')?.value || 'guest@example.com').trim(),
+      verification_status: 'verifying',
+      createdAt: now,
+      notes: 'Created from AD-05 Guest Inquiry intake.',
+      reveal_log: [],
+      deletion_request: {
+        status: 'none', requested_by: null, requested_at: null, request_reason: '',
+        approved_by: null, approved_at: null, returned_by: null, return_reason: '',
+        deadline: null, completed_at: null, storage_tasks: []
+      }
+    });
+    selectedGuestCaseId = id;
+    document.getElementById('ad05-guest-modal')?.remove();
+    Components.toast({ type: 'success', title: 'Inquiry Created', message: `${bookingNo} added for verification.` });
+    render();
+  }
+
+  function openGuestDeletionRequestModal(caseId) {
+    const item = guestInquiries.find(g => g.id === caseId);
+    if (!item) return;
+    const lang = I18n.getLang();
+    const existing = document.getElementById('ad05-guest-modal');
+    if (existing) existing.remove();
+    const wrap = document.createElement('div');
+    wrap.innerHTML = `<div id="ad05-guest-modal" style="position:fixed; inset:0; z-index:9600; background:rgba(15,23,42,0.5); display:flex; align-items:center; justify-content:center; padding:16px;" onclick="if(event.target===this)this.remove();">
+      <div style="background:var(--color-surface); border-radius:14px; border:1px solid var(--color-outline-variant); width:100%; max-width:460px; padding:22px; box-shadow:0 20px 50px rgba(0,0,0,0.2);">
+        <h3 style="margin:0 0 8px; font-size:17px; font-weight:700; color:var(--color-error);">${lang === 'mm' ? 'ဧည့်သည်အချက်အလက် ဖျက်သိမ်းရန် တောင်းဆိုမှု' : 'Request Guest Data Deletion'}</h3>
+        <div style="font-size:12.5px; color:var(--color-on-surface-variant); margin-bottom:12px;">
+          ${lang === 'mm' ? `${escHtml(item.bookingNo)} အတွက် ၂ ဦးမြောက် အတည်ပြုသူ၏ ခွင့်ပြုချက် လိုအပ်ပါမည်။ (နောက်ဆုံးရက်: +၃၀ ရက်)` : `Requires 2nd approver sign-off before erasing ${escHtml(item.bookingNo)} (deadline: +30 days).`}
+        </div>
+        <textarea id="gq-del-reason" class="form-textarea" rows="3" placeholder="${lang === 'mm' ? 'ဖျက်သိမ်းရသည့် အကြောင်းရင်း...' : 'Reason for guest erasure request...'}" style="width:100%; box-sizing:border-box; padding:10px; border-radius:8px; border:1px solid var(--color-outline-variant);"></textarea>
+        <div style="display:flex; justify-content:flex-end; gap:8px; margin-top:16px;">
+          <button type="button" class="btn btn-ghost btn-sm" onclick="document.getElementById('ad05-guest-modal').remove();">${lang === 'mm' ? 'ပယ်ဖျက်မည်' : 'Cancel'}</button>
+          <button type="button" class="btn btn-danger btn-sm" onclick="ScreenAD05.submitGuestDeletionRequest('${caseId}')">${lang === 'mm' ? 'တောင်းဆိုမည်' : 'Submit Request'}</button>
+        </div>
+      </div>
+    </div>`;
+    document.body.appendChild(wrap.firstElementChild);
+  }
+
+  function submitGuestDeletionRequest(caseId) {
+    const item = guestInquiries.find(g => g.id === caseId);
+    if (!item) return;
+    const reason = (document.getElementById('gq-del-reason')?.value || '').trim();
+    if (!reason) {
+      Components.toast({ type: 'error', code: 'REASON_REQUIRED', requestId: Components.makeRequestId(), title: 'Reason Required', message: 'Please enter a reason for the deletion request.' });
+      return;
+    }
+    const now = new Date().toISOString().replace('T', ' ').slice(0, 16);
+    item.deletion_request = {
+      status: 'pending_approval',
+      requested_by: currentOperatorId,
+      requested_at: now,
+      request_reason: reason,
+      approved_by: null,
+      approved_at: null,
+      returned_by: null,
+      return_reason: '',
+      deadline: addDaysIso(null, 30),
+      completed_at: null,
+      storage_tasks: [
+        { target: 'Primary DB', status: 'pending', updated_at: '—' },
+        { target: 'Analytics & Logs', status: 'pending', updated_at: '—' },
+        { target: 'Spaces Parquet Backup', status: 'pending', updated_at: '—' },
+        { target: 'Email Provider', status: 'pending', updated_at: '—' }
+      ]
+    };
+    document.getElementById('ad05-guest-modal')?.remove();
+    Components.toast({ type: 'info', title: 'Pending 2nd Approval', message: `${item.bookingNo} deletion request sent to another approver.` });
+    render();
+  }
+
+  function approveGuestDeletionRequest(caseId) {
+    const item = guestInquiries.find(g => g.id === caseId);
+    if (!item || item.deletion_request.status !== 'pending_approval') return;
+    if (item.deletion_request.requested_by === currentOperatorId) {
+      Components.toast({
+        type: 'error',
+        code: 'SELF_APPROVAL_BLOCKED',
+        requestId: Components.makeRequestId(),
+        title: I18n.getLang() === 'mm' ? 'ကိုယ်တိုင် အတည်ပြုခွင့်မရှိပါ' : 'Self-Approval Blocked',
+        message: I18n.getLang() === 'mm' ? 'တောင်းဆိုသူနှင့် မတူညီသော ၂ ဦးမြောက် အတည်ပြုသူ (adm-002) သို့ ပြောင်းပါ။' : 'A different operator must approve this deletion request.'
+      });
+      return;
+    }
+    const now = new Date().toISOString().replace('T', ' ').slice(0, 16);
+    item.deletion_request.status = 'approved';
+    item.deletion_request.approved_by = currentOperatorId;
+    item.deletion_request.approved_at = now;
+    item.deletion_request.storage_tasks = [
+      { target: 'Primary DB', status: 'completed', updated_at: now },
+      { target: 'Analytics & Logs', status: 'in_progress', updated_at: now },
+      { target: 'Spaces Parquet Backup', status: 'pending', updated_at: '—' },
+      { target: 'Email Provider', status: 'pending', updated_at: '—' }
+    ];
+    logAudit('guest_deletion_approved', 'privacy', item.bookingNo, `Approved by ${currentOperatorId} (2-person rule)`, item.id, 'critical');
+    Components.toast({ type: 'success', title: I18n.getLang() === 'mm' ? 'အတည်ပြုပြီးပါပြီ' : 'Deletion Approved', message: `Per-storage erasure tracking started (deadline: ${item.deletion_request.deadline}).` });
+    render();
+  }
+
+  function openReturnGuestDeletionModal(caseId) {
+    const item = guestInquiries.find(g => g.id === caseId);
+    if (!item || item.deletion_request.status !== 'pending_approval') return;
+    if (item.deletion_request.requested_by === currentOperatorId) {
+      Components.toast({
+        type: 'error',
+        code: 'SELF_APPROVAL_BLOCKED',
+        requestId: Components.makeRequestId(),
+        title: I18n.getLang() === 'mm' ? 'ကိုယ်တိုင် ပြန်ပို့ခွင့်မရှိပါ' : '2nd Approver Required',
+        message: I18n.getLang() === 'mm' ? 'ပြန်လည်ပေးပို့ရန် အခြားအတည်ပြုသူ (adm-002) သို့ ပြောင်းပါ။' : 'Switch to a different operator to review or return this request.'
+      });
+      return;
+    }
+    const lang = I18n.getLang();
+    const existing = document.getElementById('ad05-guest-modal');
+    if (existing) existing.remove();
+    const wrap = document.createElement('div');
+    wrap.innerHTML = `<div id="ad05-guest-modal" style="position:fixed; inset:0; z-index:9600; background:rgba(15,23,42,0.5); display:flex; align-items:center; justify-content:center; padding:16px;" onclick="if(event.target===this)this.remove();">
+      <div style="background:var(--color-surface); border-radius:14px; border:1px solid var(--color-outline-variant); width:100%; max-width:460px; padding:22px; box-shadow:0 20px 50px rgba(0,0,0,0.2);">
+        <h3 style="margin:0 0 8px; font-size:17px; font-weight:700; color:var(--color-on-surface);">${lang === 'mm' ? 'တောင်းဆိုမှု ပြန်လည်ပေးပို့ရန်' : 'Return Deletion Request'}</h3>
+        <textarea id="gq-ret-reason" class="form-textarea" rows="3" placeholder="${lang === 'mm' ? 'ပြန်ပို့ရသည့် အကြောင်းရင်း (မဖြစ်မနေ) *' : 'Reason for returning this request (required) *'}" style="width:100%; box-sizing:border-box; padding:10px; border-radius:8px; border:1px solid var(--color-outline-variant);"></textarea>
+        <div style="display:flex; justify-content:flex-end; gap:8px; margin-top:16px;">
+          <button type="button" class="btn btn-ghost btn-sm" onclick="document.getElementById('ad05-guest-modal').remove();">${lang === 'mm' ? 'ပယ်ဖျက်မည်' : 'Cancel'}</button>
+          <button type="button" class="btn btn-primary btn-sm" onclick="ScreenAD05.submitReturnGuestDeletionRequest('${caseId}')">${lang === 'mm' ? 'ပြန်ပို့မည်' : 'Confirm Return'}</button>
+        </div>
+      </div>
+    </div>`;
+    document.body.appendChild(wrap.firstElementChild);
+  }
+
+  function submitReturnGuestDeletionRequest(caseId) {
+    const item = guestInquiries.find(g => g.id === caseId);
+    if (!item) return;
+    const reason = (document.getElementById('gq-ret-reason')?.value || '').trim();
+    if (!reason) {
+      Components.toast({ type: 'error', code: 'REASON_REQUIRED', requestId: Components.makeRequestId(), title: 'Reason Required', message: 'Please enter a reason before returning this request.' });
+      return;
+    }
+    item.deletion_request.status = 'returned';
+    item.deletion_request.returned_by = currentOperatorId;
+    item.deletion_request.return_reason = reason;
+    document.getElementById('ad05-guest-modal')?.remove();
+    Components.toast({ type: 'info', title: 'Request Returned', message: `${item.bookingNo} returned with reason.` });
+    render();
+  }
+
+  function retryGuestStorageTask(caseId, taskIdx) {
+    const item = guestInquiries.find(g => g.id === caseId);
+    if (!item || !item.deletion_request.storage_tasks[taskIdx]) return;
+    const now = new Date().toISOString().replace('T', ' ').slice(0, 16);
+    const task = item.deletion_request.storage_tasks[taskIdx];
+    task.status = 'completed';
+    task.updated_at = now;
+    if (item.deletion_request.storage_tasks.every(t => t.status === 'completed')) {
+      item.deletion_request.completed_at = now;
+    }
+    logAudit('guest_storage_retry', 'privacy', item.bookingNo, `Retried ${task.target} → completed`, item.id, 'info');
+    Components.toast({ type: 'success', title: I18n.getLang() === 'mm' ? 'ပြန်လည်ကြိုးစားမှု အောင်မြင်ပါသည်' : 'Retry Succeeded', message: `${task.target} marked Completed.` });
+    render();
+  }
+
   // ── StateDock Configuration (8 authentic states) ──────────────
   const demoStates = {
     title: 'AD-05 User Management',
@@ -2754,9 +3609,38 @@ const ScreenAD05 = (() => {
         icon: 'search',
         helpMm: 'ကိုက်ညီမှုမရှိသော ကွက်လပ် အခြေအနေ',
         apply: () => {
+          activeTopTab = 'members';
           selectedDrawerUserId = null;
           selectedReservationId = null;
           setSearch('__empty_match__');
+        }
+      },
+      {
+        id: 'guest_inquiry_tab',
+        label: '[Guest] Inquiry Tab (2-Person Approval & Masked PII)',
+        icon: 'shield',
+        helpMm: 'ဧည့်သည်စုံစမ်းမှု၊ PII ဖုံးကွယ်မှုနှင့် ၂ ဦး အတည်ပြုမှု',
+        apply: () => {
+          selectedDrawerUserId = null;
+          selectedReservationId = null;
+          activeTopTab = 'guest_inquiries';
+          selectedGuestCaseId = 'gq-001';
+          currentOperatorId = 'adm-001';
+          render();
+        }
+      },
+      {
+        id: 'guest_storage_tracker',
+        label: '[Guest] Per-Storage Deletion Tracker (Retry Demo)',
+        icon: 'database',
+        helpMm: 'သိုလှောင်မှုနေရာအလိုက် ဖျက်သိမ်းမှု အခြေအနေနှင့် Retry',
+        apply: () => {
+          selectedDrawerUserId = null;
+          selectedReservationId = null;
+          activeTopTab = 'guest_inquiries';
+          selectedGuestCaseId = 'gq-003';
+          currentOperatorId = 'adm-002';
+          render();
         }
       }
     ],
@@ -2816,6 +3700,23 @@ const ScreenAD05 = (() => {
     updateDeleteReason,
     executeDelete,
     dismissDeletedBanner,
+    setActiveTopTab,
+    setGuestSearchBookingNo,
+    setGuestChannelFilter,
+    selectGuestCase,
+    setCurrentOperatorId,
+    toggleGuestVerification,
+    openRevealGuestPiiModal,
+    confirmRevealGuestPii,
+    remaskGuestField,
+    openNewGuestInquiryModal,
+    submitNewGuestInquiry,
+    openGuestDeletionRequestModal,
+    submitGuestDeletionRequest,
+    approveGuestDeletionRequest,
+    openReturnGuestDeletionModal,
+    submitReturnGuestDeletionRequest,
+    retryGuestStorageTask,
     demoStates
   };
 })();

@@ -36,6 +36,15 @@ const ScreenAD06 = (() => {
   let currentAdminRole = (typeof Router !== 'undefined' && Router.authState && Router.authState.admin && Router.authState.admin.role) || 'system_admin';
   let areas = [...(MockData.areas || [])];
   let plans = [...(MockData.plans || [])];
+  let planRates = (typeof MockData !== 'undefined' && Array.isArray(MockData.planRates))
+    ? MockData.planRates.map(r => ({ ...r }))
+    : [
+        { id: 'pr-001', plan_code: 'trial', effective_from: '2026-01-01', price_mmk: 0, additional_shop_price_mmk: 0, monthly_reservation_quota: null, overage_price_mmk: 0, reason: 'Initial 2026 trial tier configuration', created_by: 'Ko Aung (System Admin)', created_at: '2026-01-01' },
+        { id: 'pr-002', plan_code: 'starter', effective_from: '2026-01-01', price_mmk: 30000, additional_shop_price_mmk: 30000, monthly_reservation_quota: 75, overage_price_mmk: 350, reason: 'Initial 2026 Starter tier pricing (75 visits/mo)', created_by: 'Ko Aung (System Admin)', created_at: '2026-01-01' },
+        { id: 'pr-003', plan_code: 'standard', effective_from: '2026-01-01', price_mmk: 70000, additional_shop_price_mmk: 50000, monthly_reservation_quota: null, overage_price_mmk: 0, reason: 'Initial 2026 Standard tier pricing', created_by: 'Ko Aung (System Admin)', created_at: '2026-01-01' },
+        { id: 'pr-004', plan_code: 'starter', effective_from: '2027-02-01', price_mmk: 35000, additional_shop_price_mmk: 35000, monthly_reservation_quota: 75, overage_price_mmk: 400, reason: 'Scheduled Q1 2027 Starter monthly rate adjustment', created_by: 'Ko Aung (System Admin)', created_at: '2026-12-19' }
+      ];
+  let ratePreviewMonth = '';
   let billingRules = (typeof MockData !== 'undefined' && MockData.billingSettings)
     ? [...MockData.billingSettings]
     : [
@@ -127,9 +136,33 @@ const ScreenAD06 = (() => {
     timeZone: 'Asia/Yangon', year: 'numeric', month: '2-digit', day: '2-digit'
   });
 
+  function getCurrentBillingMonth() {
+    const [year, month] = billingDateFormatter.format(new Date()).split('-');
+    return `${year}-${month}`;
+  }
+
   function getNextBillingMonth() {
     const [year, month] = billingDateFormatter.format(new Date()).split('-').map(Number);
     return new Date(Date.UTC(year, month, 1)).toISOString().slice(0, 7);
+  }
+
+  function getPlanRateStatus(effectiveFrom) {
+    const currentMonthDate = `${getCurrentBillingMonth()}-01`;
+    if (!effectiveFrom) return 'past';
+    if (effectiveFrom > currentMonthDate) return 'future';
+    return effectiveFrom === currentMonthDate ? 'current' : 'past';
+  }
+
+  function getEffectiveRateForMonth(planCode, monthStr) {
+    const targetDate = `${monthStr}-01`;
+    return planRates
+      .filter(r => !r.is_deleted && r.plan_code === planCode && r.effective_from && r.effective_from <= targetDate)
+      .reduce((best, r) => (!best || r.effective_from > best.effective_from ? r : best), null);
+  }
+
+  function setRatePreviewMonth(monthStr) {
+    ratePreviewMonth = monthStr || getCurrentBillingMonth();
+    render();
   }
 
   function getList(type) {
@@ -317,12 +350,15 @@ const ScreenAD06 = (() => {
 
     const searchPlaceholderText = activeTab === 'areas'
       ? L('Search areas by name, code, or region...', 'ဒေသအမည်၊ ကုဒ် သို့မဟုတ် တိုင်း/ပြည်နယ်ဖြင့် ရှာဖွေရန်...')
-      : (activeTab === 'plans'
-          ? L('Search subscription plans by name or code...', 'အစီအစဉ်အမည် သို့မဟုတ် ကုဒ်ဖြင့် ရှာဖွေရန်...')
-          : L('Search billing rules by effective month or reason...', 'အသက်ဝင်မည့်လ သို့မဟုတ် အကြောင်းရင်းဖြင့် ရှာဖွေရန်...'));
+      : activeTab === 'plans'
+        ? L('Search subscription plans by name or code...', 'အစီအစဉ်အမည် သို့မဟုတ် ကုဒ်ဖြင့် ရှာဖွေရန်...')
+        : activeTab === 'plan_rates'
+          ? L('Search plan rates by plan code, month, or reason...', 'အစီအစဉ်ကုဒ်၊ လ သို့မဟုတ် အကြောင်းရင်းဖြင့် ရှာဖွေရန်...')
+          : L('Search billing rules by effective month or reason...', 'အသက်ဝင်မည့်လ သို့မဟုတ် အကြောင်းရင်းဖြင့် ရှာဖွေရန်...');
 
     const totalAreas = areas.filter(a => !a.is_deleted).length;
     const totalPlans = plans.filter(p => !p.is_deleted).length;
+    const totalPlanRates = planRates.filter(r => !r.is_deleted).length;
     const activeAreas = areas.filter(a => !a.is_deleted && a.is_active).length;
     const activePlans = plans.filter(p => !p.is_deleted && p.is_active).length;
     const billingDate = billingDateFormatter.format(new Date());
@@ -333,9 +369,18 @@ const ScreenAD06 = (() => {
       ), null);
     const activeBillingRules = activeBillingRule ? 1 : 0;
 
+    const addBtnAction = activeTab === 'billing_rules'
+      ? 'ScreenAD06.showScheduleBillingModal()'
+      : activeTab === 'plan_rates'
+        ? 'ScreenAD06.showAddPlanRateModal()'
+        : 'ScreenAD06.showAddModal()';
+    const addBtnLabel = activeTab === 'plan_rates'
+      ? L('Add Rate', 'နှုန်းထားအသစ်ထည့်မည်')
+      : I18n.t('add_new');
+
     const tabsHtml = `
       <div class="ad06-sticky-tabs-bar">
-        <div class="tabs" style="margin-bottom:0; display:flex; gap:8px;">
+        <div class="tabs" style="margin-bottom:0; display:flex; gap:8px; flex-wrap:wrap;">
           <button class="tab ${activeTab === 'areas' ? 'active' : ''}" onclick="ScreenAD06.setTab('areas')">
             ${I18n.t('areas')} <span style="font-size:12px; font-weight:600; opacity:0.75; margin-left:4px;">(${activeAreas}/${totalAreas})</span>
           </button>
@@ -343,6 +388,9 @@ const ScreenAD06 = (() => {
             ${I18n.t('plans')} <span style="font-size:12px; font-weight:600; opacity:0.75; margin-left:4px;">(${activePlans}/${totalPlans})</span>
           </button>
           ${isSuperAdmin ? `
+          <button class="tab ${activeTab === 'plan_rates' ? 'active' : ''}" onclick="ScreenAD06.setTab('plan_rates')">
+            ${typeof I18n !== 'undefined' && I18n.t ? I18n.t('plan_rates', 'Plan Rates') : 'Plan Rates'} <span style="font-size:12px; font-weight:600; opacity:0.75; margin-left:4px;">(${totalPlanRates})</span>
+          </button>
           <button class="tab ${activeTab === 'billing_rules' ? 'active' : ''}" onclick="ScreenAD06.setTab('billing_rules')">
             ${I18n.t('billing_rules')} <span style="font-size:12px; font-weight:600; opacity:0.75; margin-left:4px;">(${activeBillingRules})</span>
           </button>
@@ -360,9 +408,7 @@ const ScreenAD06 = (() => {
                    onfocus="this.style.borderColor='var(--ez-primary, var(--color-primary))'"
                    onblur="this.style.borderColor='var(--ez-border, var(--color-outline-variant))'">
           </div>
-          ${activeTab === 'billing_rules'
-            ? `<button class="btn btn-sm" id="ad06-btn-add" style="height:38px; padding:0 16px; border:none; border-radius:8px; background:var(--color-primary); color:var(--color-surface); font-size:13px; font-weight:700; font-family:'Inter',sans-serif; cursor:pointer; display:inline-flex; align-items:center; gap:6px; white-space:nowrap; box-shadow:0 4px 14px rgba(15,17,66,0.25); transition:all 0.15s ease;" onmouseenter="this.style.transform='translateY(-1px)'; this.style.boxShadow='0 6px 18px rgba(15,17,66,0.32)';" onmouseleave="this.style.transform='none'; this.style.boxShadow='0 4px 14px rgba(15,17,66,0.25)';" onclick="ScreenAD06.showScheduleBillingModal()">${Components.icon('plus', 14)} ${I18n.t('add_new')}</button>`
-            : `<button class="btn btn-sm" id="ad06-btn-add" style="height:38px; padding:0 16px; border:none; border-radius:8px; background:var(--color-primary); color:var(--color-surface); font-size:13px; font-weight:700; font-family:'Inter',sans-serif; cursor:pointer; display:inline-flex; align-items:center; gap:6px; white-space:nowrap; box-shadow:0 4px 14px rgba(15,17,66,0.25); transition:all 0.15s ease;" onmouseenter="this.style.transform='translateY(-1px)'; this.style.boxShadow='0 6px 18px rgba(15,17,66,0.32)';" onmouseleave="this.style.transform='none'; this.style.boxShadow='0 4px 14px rgba(15,17,66,0.25)';" onclick="ScreenAD06.showAddModal()">${Components.icon('plus', 14)} ${I18n.t('add_new')}</button>`}
+          <button class="btn btn-sm" id="ad06-btn-add" style="height:38px; padding:0 16px; border:none; border-radius:8px; background:var(--color-primary); color:var(--color-surface); font-size:13px; font-weight:700; font-family:'Inter',sans-serif; cursor:pointer; display:inline-flex; align-items:center; gap:6px; white-space:nowrap; box-shadow:0 4px 14px rgba(15,17,66,0.25); transition:all 0.15s ease;" onmouseenter="this.style.transform='translateY(-1px)'; this.style.boxShadow='0 6px 18px rgba(15,17,66,0.32)';" onmouseleave="this.style.transform='none'; this.style.boxShadow='0 4px 14px rgba(15,17,66,0.25)';" onclick="${addBtnAction}">${Components.icon('plus', 14)} ${addBtnLabel}</button>
         </div>
       </div>
     `;
@@ -521,6 +567,20 @@ const ScreenAD06 = (() => {
       `}).join('') : `<tr><td colspan="18" style="text-align:center; padding:32px; color:var(--ez-text-secondary);"><div style="display:flex; flex-direction:column; align-items:center; gap:8px;">${Components.icon('search', 22)}<span>${L('No matching plans found', 'ကိုက်ညီသော အစီအစဉ်များ မတွေ့ပါ')}</span></div></td></tr>`;
 
       tableHtml = `
+        <div style="margin-bottom:12px; padding:12px 16px; border-radius:10px; border:1px solid var(--ez-border); background:var(--ez-info-container); color:var(--ez-primary); display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; font-size:12.5px; line-height:1.5;">
+          <div style="display:flex; align-items:center; gap:8px; flex:1; min-width:260px;">
+            <span style="flex-shrink:0; color:var(--ez-info);">${Components.icon('info', 16)}</span>
+            <span>
+              ${L(
+                '<strong>Billing Policy:</strong> Extra-shop fees are billed <strong>monthly per additional shop (no proration)</strong>. Starter monthly quota is <strong>75 visits/month</strong>. Manage effective-dated price changes in the <strong>Plan Rates</strong> tab.',
+                '<strong>ငွေတောင်းခံမှု မူဝါဒ:</strong> အပိုဆိုင်ခွဲကြေးကို <strong>အပိုဆိုင်တစ်ဆိုင်လျှင် လစဉ်အပြည့် (ရက်အချိုးကျ မတွက်ပါ)</strong> ကောက်ခံပါသည်။ Starter လစဉ်ခွဲတမ်းမှာ <strong>၇၅ ကြိမ်/လ</strong> ဖြစ်ပါသည်။ အသက်ဝင်မည့်ရက်အလိုက် နှုန်းထားပြင်ဆင်မှုများကို <strong>Plan Rates</strong> tab တွင် စီမံနိုင်ပါသည်။'
+              )}
+            </span>
+          </div>
+          <button type="button" class="btn btn-sm" style="height:32px; padding:0 12px; border-radius:8px; border:1px solid var(--ez-primary); background:var(--ez-surface); color:var(--ez-primary); font-size:12px; font-weight:700; display:inline-flex; align-items:center; gap:6px; white-space:nowrap; cursor:pointer;" onclick="ScreenAD06.setTab('plan_rates')">
+            ${Components.icon('calendar', 13)} ${L('Open Plan Rates', 'Plan Rates ဖွင့်မည်')}
+          </button>
+        </div>
         <div class="ad06-card" style="padding:0; overflow:hidden;">
           <div style="overflow-x:auto; -webkit-overflow-scrolling:touch;" role="region" aria-label="${L('Plans table', 'အစီအစဉ်များ ဇယား')}">
             <table class="ad06-table" style="min-width:1450px; width:100%;">
@@ -552,6 +612,177 @@ const ScreenAD06 = (() => {
             </table>
           </div>
           ${buildPaginationFooter(totalFiltered, plans.filter(p => !p.is_deleted).length, (typeof I18n !== 'undefined' && I18n.getLang() === 'mm') ? 'အစီအစဉ်' : 'plans', totalPages, pageItems.length)}
+        </div>
+      `;
+
+    } else if (activeTab === 'plan_rates') {
+      const currentMonth = getCurrentBillingMonth();
+      if (!ratePreviewMonth) ratePreviewMonth = currentMonth;
+      const isFuturePreview = ratePreviewMonth > currentMonth;
+      const activePlanList = plans.filter(p => !p.is_deleted && p.is_active).sort((a, b) => (a.sort_order || 0) - (b.sort_order || 0));
+
+      const previewCardsHtml = activePlanList.map(p => {
+        const eff = getEffectiveRateForMonth(p.code, ratePreviewMonth);
+        const effStatus = eff ? getPlanRateStatus(eff.effective_from) : 'past';
+        const badgeHtml = isFuturePreview
+          ? `<span style="font-size:11px; font-weight:700; padding:2px 8px; border-radius:9999px; background:var(--ez-secondary-container); color:var(--ez-on-secondary-container); white-space:nowrap;">${L('Scheduled Preview', 'ကြိုတင်သတ်မှတ်မှု အစမ်းကြည့်')}</span>`
+          : `<span style="font-size:11px; font-weight:700; padding:2px 8px; border-radius:9999px; background:var(--ez-surface-container-low); border:1px solid var(--ez-border); color:var(--ez-text-secondary); white-space:nowrap; display:inline-flex; align-items:center; gap:4px;">${Components.icon('lock', 11)} ${L('Finalized · Read-Only', 'အတည်ပြုပြီး · ဖတ်ရုံသာ')}</span>`;
+        if (!eff) {
+          return `
+            <div style="border:1px solid var(--ez-border); border-radius:10px; padding:14px; background:var(--ez-surface);">
+              <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:8px;">
+                <strong style="font-size:13.5px; color:var(--ez-primary);">${p.name} <span style="font-family:monospace; font-size:11.5px; color:var(--ez-text-secondary);">(${p.code})</span></strong>
+                ${badgeHtml}
+              </div>
+              <div style="font-size:12px; color:var(--ez-text-secondary);">${L('No effective rate configured for this month.', 'ဤလအတွက် အသက်ဝင်မည့် နှုန်းထား မရှိသေးပါ။')}</div>
+            </div>`;
+        }
+        const quotaLabel = eff.monthly_reservation_quota != null
+          ? L(`${eff.monthly_reservation_quota} visits/mo`, `${eff.monthly_reservation_quota} ကြိမ်/လ`)
+          : L('Unlimited', 'အကန့်အသတ်မရှိ');
+        const overageLabel = eff.overage_price_mmk > 0
+          ? `${MockData.formatMMK(eff.overage_price_mmk)}/${L('visit', 'ကြိမ်')}`
+          : '—';
+        const extraLabel = eff.additional_shop_price_mmk > 0
+          ? `${MockData.formatMMK(eff.additional_shop_price_mmk)}/${L('shop/mo', 'ဆိုင်/လ')}`
+          : '—';
+        return `
+          <div style="border:1px solid ${effStatus === 'future' ? 'var(--ez-secondary)' : 'var(--ez-border)'}; border-radius:10px; padding:14px; background:var(--ez-surface); display:flex; flex-direction:column; gap:8px;">
+            <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap;">
+              <strong style="font-size:14px; color:var(--ez-primary);">${p.name} <span style="font-family:monospace; font-size:11.5px; color:var(--ez-text-secondary);">(${p.code})</span></strong>
+              ${badgeHtml}
+            </div>
+            <div style="font-size:20px; font-weight:700; color:var(--ez-primary); letter-spacing:-0.01em;">
+              ${MockData.formatMMK(eff.price_mmk)} <span style="font-size:12px; font-weight:500; color:var(--ez-text-secondary);">/ ${L('month', 'လ')}</span>
+            </div>
+            <div style="display:grid; grid-template-columns:1fr 1fr; gap:6px; font-size:12px; color:var(--ez-text-secondary); padding-top:6px; border-top:1px dashed var(--ez-border);">
+              <div>${L('Extra Shop', 'အပိုဆိုင်ခွဲ')}: <strong style="color:var(--ez-text);">${extraLabel}</strong></div>
+              <div>${L('Quota', 'ခွဲတမ်း')}: <strong style="color:var(--ez-text);">${quotaLabel}</strong></div>
+              <div>${L('Overage', 'ကျော်လွန်ခ')}: <strong style="color:var(--ez-text);">${overageLabel}</strong></div>
+              <div>${L('Applied Rule', 'အသုံးပြုသည့်နှုန်း')}: <strong style="font-family:monospace; color:var(--ez-primary);">${eff.effective_from}</strong></div>
+            </div>
+          </div>`;
+      }).join('');
+
+      const sortedRates = [...planRates]
+        .filter(r => !r.is_deleted)
+        .sort((a, b) => {
+          const cmpDate = (b.effective_from || '').localeCompare(a.effective_from || '');
+          return cmpDate !== 0 ? cmpDate : (a.plan_code || '').localeCompare(b.plan_code || '');
+        });
+
+      const filtered = sortedRates.filter(r => {
+        if (!searchQuery) return true;
+        return (r.plan_code && r.plan_code.toLowerCase().includes(searchQuery)) ||
+               (r.effective_from && r.effective_from.includes(searchQuery)) ||
+               (r.reason && r.reason.toLowerCase().includes(searchQuery)) ||
+               (r.created_by && r.created_by.toLowerCase().includes(searchQuery));
+      });
+      const totalFiltered = filtered.length;
+      const totalPages = Math.max(1, Math.ceil(totalFiltered / PAGE_SIZE));
+      if (currentPage > totalPages) currentPage = totalPages;
+      const startIndex = (currentPage - 1) * PAGE_SIZE;
+      const pageItems = filtered.slice(startIndex, startIndex + PAGE_SIZE);
+
+      const rowsHtml = pageItems.length ? pageItems.map(r => {
+        const planMeta = plans.find(p => p.code === r.plan_code);
+        const status = getPlanRateStatus(r.effective_from);
+        const isCurrentEffective = (() => {
+          const eff = getEffectiveRateForMonth(r.plan_code, currentMonth);
+          return eff && eff.id === r.id;
+        })();
+        const statusBadge = status === 'future'
+          ? `<span style="font-size:11px; font-weight:700; padding:2px 8px; border-radius:9999px; background:var(--ez-secondary-container); color:var(--ez-on-secondary-container); white-space:nowrap;">${L('Scheduled · Future', 'ကြိုတင်သတ်မှတ် · အနာဂတ်')}</span>`
+          : isCurrentEffective
+            ? `<span style="font-size:11px; font-weight:700; padding:2px 8px; border-radius:9999px; background:var(--ez-primary-container); color:var(--ez-primary); white-space:nowrap; display:inline-flex; align-items:center; gap:4px;">${Components.icon('lock', 10)} ${L('Current · Read-Only', 'လက်ရှိ · ဖတ်ရုံသာ')}</span>`
+            : `<span style="font-size:11px; font-weight:600; padding:2px 8px; border-radius:9999px; background:var(--ez-surface-container-low); border:1px solid var(--ez-border); color:var(--ez-text-secondary); white-space:nowrap; display:inline-flex; align-items:center; gap:4px;">${Components.icon('lock', 10)} ${L('Past · Read-Only', 'ယခင် · ဖတ်ရုံသာ')}</span>`;
+        const quotaText = r.monthly_reservation_quota != null
+          ? L(`${r.monthly_reservation_quota} visits`, `${r.monthly_reservation_quota} ကြိမ်`)
+          : `<span style="color:var(--ez-text-secondary);">${L('Unlimited', 'အကန့်အသတ်မရှိ')}</span>`;
+        const overageText = r.overage_price_mmk > 0 ? `${MockData.formatMMK(r.overage_price_mmk)}/${L('visit', 'ကြိမ်')}` : '—';
+        const extraShopText = r.additional_shop_price_mmk > 0 ? `${MockData.formatMMK(r.additional_shop_price_mmk)}/${L('shop/mo', 'ဆိုင်/လ')}` : '—';
+        const actionHtml = status === 'future'
+          ? `<div style="display:flex; align-items:center; gap:6px; justify-content:center;">
+              <button type="button" class="btn btn-ghost btn-sm" style="font-size:12px; font-weight:600; display:inline-flex; align-items:center; gap:4px; padding:4px 8px; border-radius:6px; border:1px solid var(--ez-border); background:var(--ez-surface); color:var(--ez-text);" onclick="ScreenAD06.showEditPlanRateModal('${r.id}')">
+                ${Components.icon('pencil', 12)} ${I18n.t('edit', 'Edit')}
+              </button>
+              <button type="button" class="btn btn-ghost btn-sm" aria-label="${L('Delete scheduled rate', 'ကြိုတင်သတ်မှတ်နှုန်းထား ဖျက်မည်')}" style="font-size:12px; font-weight:600; display:inline-flex; align-items:center; gap:4px; padding:4px 8px; border-radius:6px; border:1px solid var(--ez-danger); background:var(--ez-surface); color:var(--ez-danger);" onclick="ScreenAD06.deletePlanRate('${r.id}')">
+                ${Components.icon('trash2', 12)}
+              </button>
+            </div>`
+          : `<span style="font-size:11.5px; color:var(--ez-text-secondary); display:inline-flex; align-items:center; gap:4px; font-weight:600;">${Components.icon('lock', 12)} ${L('Read-Only', 'ဖတ်ရုံသာ')}</span>`;
+        return `
+          <tr class="ad06-table-row" style="${isCurrentEffective ? 'background:var(--ez-surface-container-low);' : ''}">
+            <td style="white-space:nowrap;">
+              <div style="font-weight:700; color:var(--ez-primary);">${planMeta ? planMeta.name : r.plan_code}</div>
+              <div style="font-family:monospace; font-size:11px; color:var(--ez-text-secondary);">${r.plan_code}</div>
+            </td>
+            <td style="white-space:nowrap;">
+              <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+                <span style="font-family:monospace; font-weight:700; color:var(--ez-primary); font-size:13px;">${r.effective_from}</span>
+                ${statusBadge}
+              </div>
+            </td>
+            <td style="font-weight:700; color:var(--ez-primary); white-space:nowrap;">${MockData.formatMMK(r.price_mmk)}</td>
+            <td style="white-space:nowrap;">${extraShopText}</td>
+            <td style="white-space:nowrap;">${quotaText}</td>
+            <td style="white-space:nowrap;">${overageText}</td>
+            <td style="font-size:12px; color:var(--ez-text-secondary); max-width:240px; min-width:160px; white-space:normal;">${r.reason || '—'}</td>
+            <td style="font-size:12px; color:var(--ez-text-secondary); white-space:nowrap;">${r.created_by || 'system_admin'}</td>
+            <td style="font-size:12px; color:var(--ez-text-secondary); white-space:nowrap;">${formatDateShort(r.created_at)}</td>
+            <td class="col-actions">${actionHtml}</td>
+          </tr>`;
+      }).join('') : `<tr><td colspan="10" style="text-align:center; padding:32px; color:var(--ez-text-secondary);"><div style="display:flex; flex-direction:column; align-items:center; gap:8px;">${Components.icon('search', 22)}<span>${L('No matching plan rates found', 'ကိုက်ညီသော နှုန်းထားမှတ်တမ်းများ မတွေ့ပါ')}</span></div></td></tr>`;
+
+      tableHtml = `
+        <div class="ad06-card" style="padding:16px 20px; margin-bottom:14px;">
+          <div style="display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; margin-bottom:12px;">
+            <div>
+              <div style="font-size:14px; font-weight:700; color:var(--ez-primary); display:flex; align-items:center; gap:6px;">
+                ${Components.icon('calendar', 15)} ${L('Effective Month Rate Preview (BAT-12)', 'အသက်ဝင်မည့်လ နှုန်းထား အစမ်းကြည့်ရှုမှု (BAT-12)')}
+              </div>
+              <div style="font-size:12px; color:var(--ez-text-secondary); margin-top:2px;">
+                ${L('Shows the exact plan rate row selected for billing in the chosen month. Extra-shop fees are monthly with no proration.', 'ရွေးချယ်ထားသောလအတွက် BAT-12 မှ အသုံးပြုမည့် နှုန်းထားကို ပြသထားပါသည်။ အပိုဆိုင်ခွဲကြေးသည် ရက်အချိုးကျ မတွက်ဘဲ လစဉ်အပြည့် ဖြစ်ပါသည်။')}
+              </div>
+            </div>
+            <div style="display:flex; align-items:center; gap:8px;">
+              <label for="ad06-rate-preview-month" style="font-size:12px; font-weight:600; color:var(--ez-text-secondary); white-space:nowrap;">${L('Preview Month:', 'ကြည့်ရှုမည့်လ:')}</label>
+              <input type="month" id="ad06-rate-preview-month" class="form-input" value="${ratePreviewMonth}" onchange="ScreenAD06.setRatePreviewMonth(this.value)" style="height:36px; padding:0 10px; font-size:13px; font-family:monospace; border-radius:8px; border:1px solid var(--ez-border); background:var(--ez-surface);">
+            </div>
+          </div>
+          <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(240px, 1fr)); gap:12px;">
+            ${previewCardsHtml}
+          </div>
+        </div>
+
+        <div class="ad06-card" style="padding:0; overflow:hidden;">
+          <div style="padding:12px 16px; border-bottom:1px solid var(--ez-border); background:var(--ez-surface-container-low); display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; font-size:12px; color:var(--ez-text-secondary);">
+            <span style="display:inline-flex; align-items:center; gap:6px;">
+              ${Components.icon('info', 14)} ${L('Versioned plan rates (plan_rates): Past & current months are immutable. Only future months (starting 1st) can be scheduled, edited, or deleted.', 'ဗားရှင်းအလိုက် နှုန်းထားများ (plan_rates): ယခင်နှင့် လက်ရှိလများကို ပြင်ဆင်၍မရပါ။ အနာဂတ်လ (၁ ရက်နေ့) များကိုသာ အသစ်ထည့်/ပြင်ဆင်/ဖျက်နိုင်ပါသည်။')}
+            </span>
+          </div>
+          <div style="overflow-x:auto; -webkit-overflow-scrolling:touch;" role="region" aria-label="${L('Plan rates history table', 'နှုန်းထားမှတ်တမ်း ဇယား')}">
+            <table class="ad06-table" style="min-width:1280px; width:100%;">
+              <thead>
+                <tr style="background:var(--ez-surface-container-low, var(--color-surface-container-low)); border-bottom:1px solid var(--ez-outline-variant, var(--color-outline-variant));">
+                  <th scope="col">${L('Plan', 'အစီအစဉ်')}</th>
+                  <th scope="col">${L('Effective From', 'အသက်ဝင်မည့်ရက်')}</th>
+                  <th scope="col">${L('Base Fee (MMK)', 'အခြေခံကြေး (MMK)')}</th>
+                  <th scope="col">${L('Extra Shop Fee', 'အပိုဆိုင်ခွဲကြေး')}</th>
+                  <th scope="col">${L('Monthly Quota', 'လစဉ် ခွဲတမ်း')}</th>
+                  <th scope="col">${L('Overage Rate', 'ကျော်လွန်ခ')}</th>
+                  <th scope="col">${L('Revision Reason', 'ပြင်ဆင်သည့် အကြောင်းရင်း')}</th>
+                  <th scope="col">${L('Created By', 'ဖန်တီးသူ')}</th>
+                  <th scope="col">${I18n.t('created_at')}</th>
+                  <th scope="col" class="col-actions">${I18n.t('actions') || 'Actions'}</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${rowsHtml}
+              </tbody>
+            </table>
+          </div>
+          ${buildPaginationFooter(totalFiltered, totalPlanRates, isMm() ? 'နှုန်းထား' : 'plan rates', totalPages, pageItems.length)}
         </div>
       `;
 
@@ -810,7 +1041,7 @@ const ScreenAD06 = (() => {
         }
       </style>
       <div class="ad06-master-screen">
-        ${Components.pageHeader(I18n.t('master_data'), L('Manage Areas, Shop Plans, and Billing Rules', 'ဒေသများ၊ ဆိုင်အစီအစဉ်များနှင့် ငွေတောင်းခံမှု စည်းမျဉ်းများကို စီမံခန့်ခွဲရန်'))}
+        ${Components.pageHeader(I18n.t('master_data'), L('Manage Areas, Shop Plans, Plan Rates, and Billing Rules', 'ဒေသများ၊ ဆိုင်အစီအစဉ်များ၊ နှုန်းထားဗားရှင်းများနှင့် ငွေတောင်းခံမှု စည်းမျဉ်းများကို စီမံခန့်ခွဲရန်'))}
         ${tabsHtml}
         ${tableHtml}
       </div>
@@ -1637,11 +1868,243 @@ const ScreenAD06 = (() => {
     render();
   }
 
+  function showPlanRateModalError(code, message, messageMm) {
+    const reqId = (typeof Components !== 'undefined' && Components.makeRequestId) ? Components.makeRequestId() : ('req-' + Date.now());
+    const box = document.getElementById('pr-modal-error');
+    if (box && typeof Components !== 'undefined' && Components.errorBanner) {
+      box.innerHTML = Components.errorBanner({ code, message, messageMm, requestId: reqId });
+      box.style.display = 'block';
+    }
+    showToast('error', L('Validation Error', 'အချက်အလက် မှားယွင်းနေပါသည်'), L(message, messageMm), { code, requestId: reqId });
+  }
+
+  function onPlanRatePlanChange(planCode) {
+    const isTrial = planCode === 'trial';
+    const priceEl = document.getElementById('pr-price');
+    const extraEl = document.getElementById('pr-extra-shop');
+    const overageEl = document.getElementById('pr-overage');
+    const quotaEl = document.getElementById('pr-quota');
+    if (isTrial) {
+      if (priceEl) { priceEl.value = '0'; priceEl.disabled = true; priceEl.style.background = 'var(--ez-surface-container-low)'; }
+      if (extraEl) { extraEl.value = '0'; extraEl.disabled = true; extraEl.style.background = 'var(--ez-surface-container-low)'; }
+      if (overageEl) { overageEl.value = '0'; overageEl.disabled = true; overageEl.style.background = 'var(--ez-surface-container-low)'; }
+      if (quotaEl) { quotaEl.value = ''; }
+    } else {
+      if (priceEl) { priceEl.disabled = false; priceEl.style.background = 'var(--ez-surface)'; }
+      if (extraEl) { extraEl.disabled = false; extraEl.style.background = 'var(--ez-surface)'; }
+      if (overageEl) { overageEl.disabled = false; overageEl.style.background = 'var(--ez-surface)'; }
+    }
+  }
+
+  function openPlanRateModal(existingRate) {
+    const isEdit = Boolean(existingRate);
+    const nextMonth = getNextBillingMonth();
+    const defaultPlanCode = isEdit ? existingRate.plan_code : 'starter';
+    const defaultMonth = isEdit ? (existingRate.effective_from || '').slice(0, 7) : nextMonth;
+    const isTrial = defaultPlanCode === 'trial';
+    const activePlanOpts = plans.filter(p => !p.is_deleted).sort((a, b) => (a.sort_order || 0) - (b.sort_order || 0));
+
+    const existing = document.getElementById('master-modal');
+    if (existing) existing.remove();
+
+    const modalHtml = `
+      <div class="modal-backdrop" id="master-modal" onclick="if(event.target===this)this.remove()">
+        <div class="modal modal--sm animate-scale-in" role="dialog" aria-modal="true" style="max-width:560px; border:1px solid var(--ez-border);">
+          <div class="modal__header">
+            <h3 class="modal__title" style="display:flex; align-items:center; gap:8px; color:var(--ez-primary);">
+              ${Components.icon(isEdit ? 'pencil' : 'calendar', 18)}
+              ${isEdit
+                ? L(`Edit Scheduled Plan Rate (${existingRate.effective_from})`, `ကြိုတင်သတ်မှတ် နှုန်းထား ပြင်ဆင်ရန် (${existingRate.effective_from})`)
+                : L('Schedule New Plan Rate', 'အစီအစဉ် နှုန်းထားအသစ် သတ်မှတ်ရန်')}
+            </h3>
+            <button class="modal__close" type="button" aria-label="${L('Close plan rate dialog', 'နှုန်းထားဝင်းဒိုး ပိတ်မည်')}" onclick="document.getElementById('master-modal').remove()">${Components.icon('x', 14)}</button>
+          </div>
+          <div class="modal__body">
+            <div style="background:var(--ez-info-container); border:1px solid var(--ez-border); border-radius:8px; padding:10px 12px; font-size:12px; color:var(--ez-primary); display:flex; align-items:flex-start; gap:6px; line-height:1.45;">
+              <span style="flex-shrink:0; margin-top:1px;">${Components.icon('info', 14)}</span>
+              <span>${L('Rates strictly take effect on the 1st of a future month (YYYY-MM-01). Extra-shop fees are billed monthly with no proration. Duplicate (plan, month) entries are rejected.', 'နှုန်းထားများသည် အနာဂတ်လ၏ ၁ ရက်နေ့ (YYYY-MM-01) တွင်သာ စတင်အသက်ဝင်ပါမည်။ အပိုဆိုင်ခွဲကြေးကို ရက်အချိုးကျ မတွက်ဘဲ လစဉ်အပြည့် ကောက်ခံပါသည်။ တူညီသော (အစီအစဉ်၊ လ) ထပ်မံထည့်သွင်းခွင့် မရှိပါ။')}</span>
+            </div>
+            <div id="pr-modal-error" style="display:none;"></div>
+            <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px;">
+              <div class="form-group mb-0">
+                <label class="form-label">${L('Plan *', 'အစီအစဉ် *')}</label>
+                <select class="form-select" id="pr-plan-code" ${isEdit ? 'disabled' : ''} onchange="ScreenAD06.onPlanRatePlanChange(this.value)" style="${isEdit ? 'background:var(--ez-surface-container-low); cursor:not-allowed;' : ''}">
+                  ${activePlanOpts.map(p => `<option value="${p.code}" ${p.code === defaultPlanCode ? 'selected' : ''}>${p.name} (${p.code})</option>`).join('')}
+                </select>
+              </div>
+              <div class="form-group mb-0">
+                <label class="form-label">${L('Effective Month (1st) *', 'အသက်ဝင်မည့်လ (၁ ရက်နေ့) *')}</label>
+                <input type="month" class="form-input" id="pr-effective-month" value="${defaultMonth}" min="${nextMonth}" ${isEdit ? 'disabled' : ''} style="font-family:monospace; ${isEdit ? 'background:var(--ez-surface-container-low); cursor:not-allowed;' : ''}" required>
+                <p style="font-size:10.5px; color:var(--ez-text-secondary); margin:2px 0 0;">${L(`Future month only (≥ ${nextMonth}-01)`, `အနာဂတ်လသာ (≥ ${nextMonth}-01)`)}</p>
+              </div>
+            </div>
+            <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px;">
+              <div class="form-group mb-0">
+                <label class="form-label">${L('Base Monthly Fee (MMK) *', 'လစဉ် အခြေခံကြေး (MMK) *')}</label>
+                <input type="number" class="form-input" id="pr-price" min="0" value="${isEdit ? existingRate.price_mmk : 30000}" ${isTrial ? 'disabled style="background:var(--ez-surface-container-low);"' : ''} required>
+              </div>
+              <div class="form-group mb-0">
+                <label class="form-label">${L('Extra Shop Fee (MMK/shop/mo)', 'အပိုဆိုင်ခွဲကြေး (MMK/ဆိုင်/လ)')}</label>
+                <input type="number" class="form-input" id="pr-extra-shop" min="0" value="${isEdit ? (existingRate.additional_shop_price_mmk || 0) : 30000}" ${isTrial ? 'disabled style="background:var(--ez-surface-container-low);"' : ''}>
+                <p style="font-size:10.5px; color:var(--ez-text-secondary); margin:2px 0 0;">${L('Monthly per extra shop, no proration', 'အပိုဆိုင်တစ်ဆိုင်လျှင် လစဉ်အပြည့်')}</p>
+              </div>
+            </div>
+            <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px;">
+              <div class="form-group mb-0">
+                <label class="form-label">${L('Monthly Quota (visits)', 'လစဉ် ခွဲတမ်း (အကြိမ်)')}</label>
+                <input type="number" class="form-input" id="pr-quota" min="1" value="${isEdit && existingRate.monthly_reservation_quota != null ? existingRate.monthly_reservation_quota : (isEdit ? '' : 75)}" placeholder="${L('Empty = Unlimited', 'ဗလာ = အကန့်အသတ်မရှိ')}">
+                <p style="font-size:10.5px; color:var(--ez-text-secondary); margin:2px 0 0;">${L('Starter standard quota: 75 visits/mo', 'Starter ပုံမှန်ခွဲတမ်း: ၇၅ ကြိမ်/လ')}</p>
+              </div>
+              <div class="form-group mb-0">
+                <label class="form-label">${L('Overage Rate (MMK/visit)', 'ကျော်လွန်ခ (MMK/ကြိမ်)')}</label>
+                <input type="number" class="form-input" id="pr-overage" min="0" value="${isEdit ? (existingRate.overage_price_mmk || 0) : 350}" ${isTrial ? 'disabled style="background:var(--ez-surface-container-low);"' : ''}>
+              </div>
+            </div>
+            <div class="form-group mb-0">
+              <label class="form-label">${L('Revision Reason (Required for Audit Trail) *', 'ပြင်ဆင်သည့် အကြောင်းရင်း (စစ်ဆေးမှတ်တမ်းအတွက်) *')}</label>
+              <textarea class="form-input" id="pr-reason" rows="2" placeholder="${L('e.g. Scheduled Q2 2027 pricing update approved by management', 'ဥပမာ - ၂၀၂၇ Q2 နှုန်းထားပြင်ဆင်မှု ဆုံးဖြတ်ချက်')}" required>${isEdit ? (existingRate.reason || '') : ''}</textarea>
+            </div>
+          </div>
+          <div class="modal__footer">
+            <button class="btn btn-ghost" onclick="document.getElementById('master-modal').remove()">${I18n.t('cancel')}</button>
+            <button class="btn btn-primary" onclick="ScreenAD06.savePlanRate('${isEdit ? existingRate.id : ''}')">${isEdit ? I18n.t('save', 'Save') : I18n.t('create', 'Create')}</button>
+          </div>
+        </div>
+      </div>
+    `;
+    const div = document.createElement('div');
+    div.innerHTML = modalHtml;
+    document.body.appendChild(div.firstElementChild);
+  }
+
+  function showAddPlanRateModal() {
+    openPlanRateModal(null);
+  }
+
+  function showEditPlanRateModal(id) {
+    const rate = planRates.find(r => r.id === id && !r.is_deleted);
+    if (!rate) return;
+    if (getPlanRateStatus(rate.effective_from) !== 'future') {
+      const reqId = Components.makeRequestId();
+      showToast('error', L('Read-Only Rate', 'ပြင်ဆင်ခွင့်မရှိပါ'), L('Past and current month rates cannot be edited.', 'ယခင်နှင့် လက်ရှိလ နှုန်းထားများကို ပြင်ဆင်၍ မရပါ။'), { code: 'PLAN_RATE_IMMUTABLE', requestId: reqId });
+      return;
+    }
+    openPlanRateModal(rate);
+  }
+
+  function savePlanRate(editId) {
+    const isEdit = Boolean(editId);
+    const existing = isEdit ? planRates.find(r => r.id === editId && !r.is_deleted) : null;
+    const planCode = isEdit ? (existing ? existing.plan_code : '') : ((document.getElementById('pr-plan-code') || {}).value || '').trim();
+    const rawMonth = isEdit ? (existing ? (existing.effective_from || '').slice(0, 7) : '') : ((document.getElementById('pr-effective-month') || {}).value || '').trim();
+    const effectiveFrom = rawMonth ? `${rawMonth}-01` : '';
+    const isTrial = planCode === 'trial';
+    const price = isTrial ? 0 : Math.max(0, parseInt((document.getElementById('pr-price') || {}).value, 10) || 0);
+    const extraShop = isTrial ? 0 : Math.max(0, parseInt((document.getElementById('pr-extra-shop') || {}).value, 10) || 0);
+    const rawQuota = ((document.getElementById('pr-quota') || {}).value || '').trim();
+    const quota = rawQuota === '' ? null : parseInt(rawQuota, 10);
+    const overage = isTrial ? 0 : Math.max(0, parseInt((document.getElementById('pr-overage') || {}).value, 10) || 0);
+    const reason = ((document.getElementById('pr-reason') || {}).value || '').trim();
+
+    if (!reason) {
+      showPlanRateModalError('REASON_REQUIRED', 'Revision reason is required for the audit trail.', 'စစ်ဆေးမှတ်တမ်းအတွက် ပြင်ဆင်သည့် အကြောင်းရင်းကို မဖြစ်မနေ ဖြည့်သွင်းရပါမည်။');
+      return;
+    }
+
+    const firstEligibleDate = `${getNextBillingMonth()}-01`;
+    if (!effectiveFrom || !/^\d{4}-(0[1-9]|1[0-2])-01$/.test(effectiveFrom) || effectiveFrom < firstEligibleDate) {
+      showPlanRateModalError(
+        'PLAN_RATE_PAST_MONTH',
+        `Effective date must be the 1st of a future month (on or after ${firstEligibleDate}).`,
+        `အသက်ဝင်မည့်ရက်စွဲသည် အနာဂတ်လ၏ ၁ ရက်နေ့ (${firstEligibleDate} သို့မဟုတ် နောက်ပိုင်း) ဖြစ်ရပါမည်။`
+      );
+      return;
+    }
+
+    if (quota !== null && (Number.isNaN(quota) || quota < 1)) {
+      showPlanRateModalError('PLAN_RATE_INVALID_QUOTA', 'Monthly quota must be a positive number or left blank for Unlimited.', 'လစဉ်ခွဲတမ်းသည် အပေါင်းဂဏန်း ဖြစ်ရမည် သို့မဟုတ် အကန့်အသတ်မရှိရန် ဗလာထားပါ။');
+      return;
+    }
+
+    const duplicate = planRates.some(r => !r.is_deleted && r.id !== editId && r.plan_code === planCode && r.effective_from === effectiveFrom);
+    if (duplicate) {
+      showPlanRateModalError(
+        'PLAN_RATE_DUPLICATE',
+        `A rate for "${planCode}" already exists for ${effectiveFrom}.`,
+        `"${planCode}" အတွက် ${effectiveFrom} နှုန်းထား ရှိပြီးသား ဖြစ်ပါသည်။`
+      );
+      return;
+    }
+
+    const today = billingDateFormatter.format(new Date());
+    if (isEdit && existing) {
+      existing.price_mmk = price;
+      existing.additional_shop_price_mmk = extraShop;
+      existing.monthly_reservation_quota = quota;
+      existing.overage_price_mmk = overage;
+      existing.reason = reason;
+      existing.updated_at = today;
+      logAuditEvent('update_master', 'plan_rate', `${planCode}@${effectiveFrom}`, `Updated future plan rate for "${planCode}" (${effectiveFrom}): ${MockData.formatMMK(price)} — ${reason}`);
+      showToast('success', L('Scheduled Rate Updated', 'နှုန်းထား ပြင်ဆင်ပြီးပါပြီ'), L(`Updated ${planCode} rate for ${effectiveFrom}.`, `${planCode} (${effectiveFrom}) နှုန်းထားကို ပြင်ဆင်ပြီးပါပြီ။`));
+    } else {
+      planRates.push({
+        id: 'pr-' + Date.now(),
+        plan_code: planCode,
+        effective_from: effectiveFrom,
+        price_mmk: price,
+        additional_shop_price_mmk: extraShop,
+        monthly_reservation_quota: quota,
+        overage_price_mmk: overage,
+        reason,
+        created_by: 'Ko Aung (System Admin)',
+        created_at: today
+      });
+      logAuditEvent('create_master', 'plan_rate', `${planCode}@${effectiveFrom}`, `Scheduled plan rate for "${planCode}" (${effectiveFrom}): ${MockData.formatMMK(price)} — ${reason}`);
+      showToast('success', L('Plan Rate Scheduled', 'နှုန်းထားအသစ် သတ်မှတ်ပြီးပါပြီ'), L(`Scheduled ${planCode} rate effective ${effectiveFrom}.`, `${effectiveFrom} မှစ၍ အသက်ဝင်မည့် ${planCode} နှုန်းထားကို သတ်မှတ်ပြီးပါပြီ။`));
+    }
+
+    document.getElementById('master-modal')?.remove();
+    ratePreviewMonth = rawMonth;
+    render();
+  }
+
+  function deletePlanRate(id) {
+    const rate = planRates.find(r => r.id === id && !r.is_deleted);
+    if (!rate) return;
+    if (getPlanRateStatus(rate.effective_from) !== 'future') {
+      showToast('error', L('Read-Only Rate', 'ဖျက်ခွင့်မရှိပါ'), L('Only future scheduled plan rates can be deleted.', 'အနာဂတ် ကြိုတင်သတ်မှတ်ထားသော နှုန်းထားများကိုသာ ဖျက်နိုင်ပါသည်။'), { code: 'PLAN_RATE_IMMUTABLE', requestId: Components.makeRequestId() });
+      return;
+    }
+    const confirmHtml = Components.confirmModal(
+      L('Delete Scheduled Plan Rate?', 'ကြိုတင်သတ်မှတ် နှုန်းထားကို ဖျက်မလား?'),
+      L(
+        `Remove scheduled rate for <strong>${rate.plan_code}</strong> effective <strong>${rate.effective_from}</strong> (${MockData.formatMMK(rate.price_mmk)})?`,
+        `<strong>${rate.effective_from}</strong> တွင် စတင်မည့် <strong>${rate.plan_code}</strong> နှုန်းထား (${MockData.formatMMK(rate.price_mmk)}) ကို ဖျက်မှာ သေချာပါသလား?`
+      ),
+      `ScreenAD06.executeDeletePlanRate('${rate.id}')`,
+      L('Delete Rate', 'ဖျက်မည်'),
+      true
+    );
+    const div = document.createElement('div');
+    div.innerHTML = confirmHtml;
+    document.body.appendChild(div.firstElementChild);
+  }
+
+  function executeDeletePlanRate(id) {
+    const idx = planRates.findIndex(r => r.id === id);
+    if (idx === -1) return;
+    const removed = planRates.splice(idx, 1)[0];
+    logAuditEvent('delete_master', 'plan_rate', `${removed.plan_code}@${removed.effective_from}`, `Deleted future scheduled plan rate for "${removed.plan_code}" (${removed.effective_from})`);
+    showToast('warning', L('Scheduled Rate Deleted', 'နှုန်းထားကို ဖျက်လိုက်ပါပြီ'), L(`Removed ${removed.plan_code} rate for ${removed.effective_from}.`, `${removed.plan_code} (${removed.effective_from}) နှုန်းထားကို ဖျက်လိုက်ပါပြီ။`));
+    render();
+  }
+
   const demoStates = {
     title: 'AD-06 Master Data Management',
     currentState: () => {
       if ((currentAdminRole !== 'system_admin' && currentAdminRole !== 'super_admin')) return 'operator_denied_view';
       if (activeTab === 'billing_rules') return 'billing_rules';
+      if (activeTab === 'plan_rates') return 'plan_rates';
       if (activeTab === 'plans') return 'plans_catalog';
       return 'areas_master';
     },
@@ -1729,6 +2192,16 @@ const ScreenAD06 = (() => {
         }
       },
       {
+        id: 'plan_rates',
+        label: '[Pricing History] Plan Rates & BAT-12 Effective Month Preview',
+        icon: 'calendar',
+        helpMm: 'အသက်ဝင်မည့်လအလိုက် BAT-12 နှုန်းထား အစမ်းကြည့်နှင့် အနာဂတ်နှုန်းထား ဗားရှင်းဇယား',
+        apply: () => {
+          currentAdminRole = 'system_admin';
+          setTab('plan_rates');
+        }
+      },
+      {
         id: 'billing_rules',
         label: '[Policy Lifecycle] Scheduled Billing Rules (BD §3.24, DB §3.37)',
         icon: 'calendar',
@@ -1772,10 +2245,12 @@ const ScreenAD06 = (() => {
     showAddModal, saveNew, showEditModal, saveEdit, toggleTrialFields,
     showPriceImpactConfirmation, confirmPriceUpdate,
     showScheduleBillingModal, saveBillingRule,
+    setRatePreviewMonth, showAddPlanRateModal, showEditPlanRateModal, savePlanRate, deletePlanRate, executeDeletePlanRate, onPlanRatePlanChange,
     toggleShowArchived, getShowArchived: () => showArchived,
     setPage, prevPage, nextPage, getCurrentPage: () => currentPage,
     getAreas: () => areas,
     getPlans: () => plans,
+    getPlanRates: () => planRates,
     addArea: (item) => { areas.push(item); render(); },
     getAdminRole: () => currentAdminRole,
     setAdminRole: (role) => {
