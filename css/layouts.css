@@ -1,0 +1,2326 @@
+/* ============================================================
+   EzBookNow Layouts — Portal-specific layout structures
+   ============================================================ */
+
+/* === App Shell === */
+#app {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  max-width: 100vw;
+  overflow-x: clip;
+}
+
+/* =========================================================
+   USER PORTAL LAYOUT — Public website style
+   ========================================================= */
+
+/* --- User Header (Global Nav) --- */
+.user-header {
+  position: sticky;
+  top: 0;
+  z-index: var(--z-sticky);
+  background: var(--glass-bg);
+  backdrop-filter: blur(var(--glass-blur));
+  -webkit-backdrop-filter: blur(var(--glass-blur));
+  border-bottom: 1px solid var(--color-outline-variant);
+  height: var(--header-height);
+  padding: 0 var(--space-6);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  transition: box-shadow var(--transition-normal);
+}
+.user-header.scrolled {
+  box-shadow: var(--shadow-md);
+}
+.user-header__logo {
+  font-family: var(--font-headline);
+  font-size: 22px;
+  font-weight: 700;
+  color: var(--color-primary);
+  cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.user-header__search {
+  flex: 1;
+  max-width: 480px;
+  margin: 0 var(--space-4);
+  position: relative;
+}
+.user-header__search input {
+  width: 100%;
+  height: 40px;
+  padding: 0 var(--space-4) 0 40px;
+  border: 1px solid var(--color-outline-variant);
+  border-radius: var(--radius-full);
+  background: var(--color-surface);
+  font-size: var(--text-body-sm);
+  transition: border-color var(--transition-fast), box-shadow var(--transition-fast);
+}
+.user-header__search input:focus {
+  border-color: var(--color-primary);
+  box-shadow: 0 0 0 3px rgba(19, 21, 70, 0.1);
+  outline: none;
+}
+.user-header__search .search-icon {
+  position: absolute;
+  left: 12px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--color-outline);
+  pointer-events: none;
+}
+.user-header__actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex-shrink: 0;
+}
+.header-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: var(--radius-full);
+  color: var(--color-on-surface);
+  background: transparent;
+  border: none;
+  cursor: pointer;
+  transition: background var(--transition-fast), color var(--transition-fast);
+  position: relative;
+  flex-shrink: 0;
+  padding: 0;
+}
+.header-btn:hover {
+  background: var(--color-surface-container);
+  color: var(--color-primary);
+}
+.notification-badge {
+  position: absolute;
+  top: 0;
+  right: 0;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  background: var(--color-error, #ef4444);
+  color: #ffffff;
+  border-radius: 9999px;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 18px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 2px solid var(--color-surface, #ffffff);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.15);
+  pointer-events: none;
+  white-space: nowrap;
+  transform: translate(25%, -25%);
+}
+.notification-badge:empty {
+  min-width: 8px;
+  width: 8px;
+  height: 8px;
+  padding: 0;
+  top: 4px;
+  right: 4px;
+  transform: none;
+}
+.user-header__avatar {
+  width: 36px;
+  height: 36px;
+  border-radius: var(--radius-full);
+  background: var(--color-primary);
+  color: var(--color-on-primary);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 600;
+  font-size: var(--text-body-sm);
+  cursor: pointer;
+  overflow: hidden;
+  flex-shrink: 0;
+}
+.user-header__avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* --- User Content Area --- */
+.user-layout {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+}
+.user-content {
+  flex: 1;
+  max-width: var(--content-max-width);
+  width: 100%;
+  margin: 0 auto;
+  padding: var(--space-6) var(--space-margin-desktop);
+}
+
+/* --- User Footer --- */
+.user-footer {
+  background: var(--color-primary);
+  color: var(--color-on-primary);
+  padding: var(--space-12) var(--space-margin-desktop);
+  margin-top: auto;
+}
+.user-footer__grid {
+  max-width: var(--content-max-width);
+  margin: 0 auto;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: var(--space-8);
+}
+.user-footer__col h4 {
+  font-size: var(--text-body-md);
+  font-weight: 600;
+  margin-bottom: var(--space-4);
+  color: var(--color-secondary-container);
+}
+.user-footer__col a {
+  display: block;
+  padding: var(--space-1) 0;
+  font-size: var(--text-body-sm);
+  color: rgba(255, 255, 255, 0.7);
+  transition: color var(--transition-fast);
+}
+.user-footer__col a:hover { color: var(--color-secondary-container); }
+.user-footer__bottom {
+  max-width: var(--content-max-width);
+  margin: var(--space-8) auto 0;
+  padding-top: var(--space-6);
+  border-top: 1px solid rgba(255, 255, 255, 0.15);
+  text-align: center;
+  font-size: var(--text-label-sm);
+  color: rgba(255, 255, 255, 0.5);
+}
+
+/* --- User Mobile Bottom Nav --- */
+.user-mobile-nav {
+  display: none;
+  position: fixed;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  z-index: var(--z-fixed);
+  background: var(--color-surface);
+  border-top: 1px solid var(--color-outline-variant);
+  height: var(--mobile-nav-height);
+  padding: 0 var(--space-2);
+}
+.user-mobile-nav__items {
+  display: flex;
+  align-items: center;
+  justify-content: space-around;
+  height: 100%;
+}
+.user-mobile-nav__item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  padding: var(--space-1);
+  border-radius: var(--radius-md);
+  font-size: 10px;
+  font-weight: 500;
+  color: var(--color-outline);
+  transition: color var(--transition-fast);
+  position: relative;
+  min-width: 56px;
+}
+.user-mobile-nav__item.active {
+  color: var(--color-primary);
+}
+.user-mobile-nav__item .nav-icon {
+  font-size: 20px;
+}
+.user-mobile-nav__item .nav-badge {
+  position: absolute;
+  top: 0;
+  right: 8px;
+  width: 6px;
+  height: 6px;
+  background: var(--color-error);
+  border-radius: var(--radius-full);
+}
+
+/* =========================================================
+   ADMIN / SHOP PORTAL LAYOUT — Console style with sidebar
+   ========================================================= */
+
+.admin-layout {
+  display: flex;
+  min-height: 100vh;
+}
+
+/* --- Sidebar (Navigation Drawer - Off-canvas like Shop) --- */
+.admin-sidebar {
+  position: fixed;
+  top: 0;
+  left: 0;
+  bottom: 0;
+  width: 290px;
+  background: var(--color-surface);
+  border-right: 1px solid var(--color-outline-variant);
+  display: flex;
+  flex-direction: column;
+  z-index: var(--z-fixed, 1000);
+  transform: translateX(-100%);
+  transition: transform var(--transition-normal, 0.25s ease), box-shadow var(--transition-normal, 0.25s ease);
+  overflow-y: auto;
+  overflow-x: hidden;
+  box-shadow: 4px 0 24px rgba(15, 23, 42, 0.08);
+}
+
+.admin-sidebar.open {
+  transform: translateX(0);
+  box-shadow: 6px 0 32px rgba(15, 23, 42, 0.16);
+}
+
+@media (max-width: 992px) {
+  .admin-sidebar {
+    width: 260px;
+  }
+}
+
+/* Brand Section */
+.admin-sidebar__brand {
+  padding: var(--space-3) var(--space-4);
+  border-bottom: 1px solid var(--color-surface-container);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: var(--header-height);
+  gap: var(--space-2);
+  position: relative;
+}
+
+.admin-sidebar__brand-content {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 0;
+  flex: 1;
+}
+
+.admin-sidebar__logo-mark {
+  width: 36px;
+  height: 36px;
+  min-width: 36px;
+  border-radius: var(--radius-md);
+  background-color: var(--color-primary, #131546);
+  background-image: linear-gradient(135deg, var(--color-primary) 0%, #2b2e7c 100%);
+  color: var(--color-secondary-container, #aaf457);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--font-headline);
+  font-weight: 800;
+  font-size: 15px;
+  letter-spacing: -0.5px;
+  box-shadow: 0 3px 8px rgba(19, 21, 70, 0.15);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  flex-shrink: 0;
+}
+
+.admin-sidebar__brand-text {
+  min-width: 0;
+  transition: opacity var(--transition-fast);
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+.admin-sidebar__brand-logo {
+  font-family: var(--font-headline);
+  font-size: 17px;
+  font-weight: 700;
+  color: var(--color-primary);
+  line-height: 1.2;
+}
+
+.admin-sidebar__brand-sub {
+  font-size: 12px;
+  color: var(--color-on-surface-variant);
+  margin-top: 2px;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+
+.admin-sidebar__collapse-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  min-width: 26px;
+  border-radius: var(--radius-md);
+  color: var(--color-on-surface-variant);
+  background: var(--color-surface-container-low);
+  border: 1px solid var(--color-outline-variant);
+  cursor: pointer;
+  transition: all var(--transition-fast);
+  flex-shrink: 0;
+}
+
+.admin-sidebar__collapse-btn:hover {
+  background: var(--color-secondary-container);
+  color: var(--color-on-secondary-container);
+  border-color: var(--color-secondary-container);
+}
+
+/* Identity Card Section (Shop Variant Style Aligned) */
+.sidebar-store-section {
+  padding: var(--space-2, 8px) var(--space-3, 12px) var(--space-3, 12px) var(--space-3, 12px);
+  border-bottom: 1px solid var(--color-surface-container, var(--color-outline-variant));
+  position: relative;
+}
+
+.sidebar-store-dropdown {
+  position: relative;
+  width: 100%;
+}
+
+.sidebar-store-btn {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background: var(--color-surface-container-lowest, var(--color-surface));
+  border: 1px solid var(--color-outline-variant);
+  border-radius: var(--radius-lg, 10px);
+  padding: 8px 10px;
+  cursor: pointer;
+  transition: all var(--transition-fast, 0.15s ease);
+  color: var(--color-on-surface);
+  text-align: left;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+}
+
+.sidebar-store-btn:hover {
+  background: var(--color-surface-container-low, var(--color-surface-dim));
+  border-color: var(--color-outline);
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.08);
+}
+
+.sidebar-store-icon {
+  font-size: 16px;
+  line-height: 1;
+  background: var(--color-surface-container-low, var(--color-surface-dim));
+  width: 32px;
+  height: 32px;
+  border-radius: var(--radius-md, 8px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  border: 1px solid var(--color-outline-variant);
+  color: var(--color-primary);
+}
+
+.sidebar-store-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.sidebar-store-role-label {
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: #B45309;
+  line-height: 1.2;
+}
+
+.sidebar-admin-section .sidebar-store-role-label {
+  color: var(--color-primary);
+}
+
+.sidebar-store-name {
+  font-family: var(--font-headline, 'Inter', sans-serif);
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--color-on-surface);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  margin-top: 1px;
+}
+
+.sidebar-store-chevron {
+  color: var(--color-outline);
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+  transition: transform var(--transition-fast, 0.15s ease);
+}
+
+/* Nav Section */
+.admin-sidebar__nav {
+  flex: 1;
+  padding: var(--space-3) var(--space-2);
+}
+
+.admin-sidebar__section-title {
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--color-on-surface-variant);
+  padding: var(--space-3) var(--space-3) var(--space-1);
+  white-space: nowrap;
+  overflow: hidden;
+  transition: opacity var(--transition-fast);
+}
+
+.admin-sidebar__section-divider {
+  height: 1px;
+  background: var(--color-surface-container);
+  margin: var(--space-2) var(--space-2);
+}
+
+.admin-sidebar__item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: 10px 14px;
+  min-height: 44px;
+  box-sizing: border-box;
+  border-radius: var(--radius-md);
+  font-size: var(--text-body-sm);
+  font-weight: 500;
+  color: var(--color-on-surface-variant);
+  cursor: pointer;
+  transition: all var(--transition-fast);
+  margin-bottom: 2px;
+  position: relative;
+  white-space: nowrap;
+  text-decoration: none;
+}
+
+.admin-sidebar__item:hover {
+  background: var(--color-surface-container-low);
+  color: var(--color-on-surface);
+}
+
+.admin-sidebar__item.active {
+  background: var(--color-secondary-container);
+  color: var(--color-on-secondary-container);
+  font-weight: 700;
+}
+
+.admin-sidebar__item .nav-icon {
+  width: 20px;
+  height: 20px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.admin-sidebar__item .nav-label {
+  flex: 1;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  transition: opacity var(--transition-fast);
+}
+
+.admin-sidebar__item .nav-badge {
+  margin-left: auto;
+  background: var(--color-primary);
+  color: var(--color-on-primary);
+  font-size: 11px;
+  font-weight: 700;
+  padding: 1px 7px;
+  border-radius: var(--radius-full);
+  min-width: 18px;
+  text-align: center;
+  flex-shrink: 0;
+}
+
+.admin-sidebar__item .nav-badge.nav-badge--critical {
+  background: var(--color-error);
+  color: var(--color-surface);
+}
+
+.admin-sidebar__footer {
+  padding: var(--space-2);
+  border-top: 1px solid var(--color-surface-container);
+}
+
+/* --- Admin Header Bar --- */
+.admin-header {
+  position: sticky;
+  top: 0;
+  z-index: var(--z-sticky);
+  background: var(--glass-bg);
+  backdrop-filter: blur(var(--glass-blur));
+  -webkit-backdrop-filter: blur(var(--glass-blur));
+  border-bottom: 1px solid var(--color-outline-variant);
+  height: var(--header-height);
+  padding: 0 var(--space-6);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-left: 0;
+  transition: background var(--transition-normal), box-shadow var(--transition-normal);
+}
+
+.admin-header__left {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.admin-header__hamburger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: var(--radius-md);
+  color: var(--color-on-surface);
+  background: transparent;
+  border: 1px solid transparent;
+  cursor: pointer;
+  transition: all var(--transition-fast);
+}
+
+.admin-header__hamburger:hover {
+  background: var(--color-surface-container);
+  border-color: var(--color-outline-variant);
+}
+
+.admin-header__title {
+  font-family: var(--font-headline);
+  font-size: var(--text-headline-sm);
+  font-weight: 600;
+  color: var(--color-on-surface);
+}
+
+.admin-header__brand-title {
+  font-family: var(--font-headline, 'Outfit', sans-serif);
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--color-on-surface);
+  letter-spacing: -0.01em;
+  user-select: none;
+}
+
+/* --- Admin Breadcrumbs (BD §4.3.3) --- */
+.admin-breadcrumbs {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--font-body);
+  font-size: 13.5px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.admin-breadcrumb__item {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--color-outline);
+  font-weight: 500;
+  transition: color var(--transition-fast);
+}
+.admin-breadcrumb__root {
+  cursor: pointer;
+  padding: 2px 6px;
+  border-radius: var(--radius-sm);
+  user-select: none;
+}
+.admin-breadcrumb__root:hover {
+  color: var(--color-primary);
+  background: var(--color-surface-container);
+}
+.admin-breadcrumb__icon {
+  display: inline-flex;
+  align-items: center;
+  color: var(--color-primary);
+}
+.admin-breadcrumb__separator {
+  display: inline-flex;
+  align-items: center;
+  color: var(--color-outline-variant);
+  opacity: 0.8;
+}
+.admin-breadcrumb__section {
+  text-transform: uppercase;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  padding: 2px 6px;
+  background: var(--color-surface-container);
+  border-radius: 4px;
+  color: var(--color-on-surface-variant);
+}
+.admin-breadcrumb__leaf {
+  color: var(--color-on-surface);
+  font-weight: 600;
+  font-family: var(--font-headline);
+  font-size: 15px;
+}
+
+/* --- Header Security Status Badges --- */
+.admin-header__ip-btn {
+  cursor: pointer;
+  transition: transform var(--transition-fast), box-shadow var(--transition-fast), filter var(--transition-fast);
+}
+.admin-header__ip-btn:hover {
+  transform: translateY(-1px);
+  filter: brightness(0.96);
+  box-shadow: var(--shadow-sm);
+}
+.admin-header__2fa-badge {
+  cursor: default;
+  transition: transform var(--transition-fast), box-shadow var(--transition-fast), filter var(--transition-fast);
+}
+.admin-header__2fa-badge:hover {
+  transform: translateY(-1px);
+  filter: brightness(0.96);
+  box-shadow: var(--shadow-sm);
+}
+
+.admin-header__right {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+/* --- Admin Content Area --- */
+.admin-content {
+  margin-left: 0;
+  flex: 1;
+  padding: var(--space-6);
+  background: var(--color-bg);
+  min-height: calc(100vh - var(--header-height));
+  transition: margin-left var(--transition-normal);
+}
+
+.admin-content__inner {
+  max-width: 1600px;
+  margin: 0 auto;
+}
+
+/* Global Floating Tooltip for Collapsed Sidebar (Appended to body, zero overflow clipping) */
+.sidebar-floating-tooltip {
+  position: fixed;
+  z-index: 9999999;
+  background: #0F1142;
+  color: #ffffff;
+  font-family: 'Inter', 'Noto Sans Myanmar', sans-serif;
+  font-size: 12.5px;
+  font-weight: 600;
+  padding: 6px 14px;
+  border-radius: 8px;
+  white-space: nowrap;
+  pointer-events: none;
+  box-shadow: 0 6px 22px rgba(15, 17, 66, 0.35);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  transform: translateY(-50%) translateX(-6px);
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 0.15s ease, transform 0.15s ease, visibility 0.15s ease;
+}
+
+.sidebar-floating-tooltip.visible {
+  opacity: 1;
+  visibility: visible;
+  transform: translateY(-50%) translateX(0);
+}
+
+.sidebar-floating-tooltip::before {
+  content: '';
+  position: absolute;
+  left: -5px;
+  top: 50%;
+  transform: translateY(-50%);
+  border-width: 5px 5px 5px 0;
+  border-style: solid;
+  border-color: transparent #0F1142 transparent transparent;
+}
+
+@keyframes sidebarTooltipFadeIn {
+  from { opacity: 0; transform: translateY(-50%) translateX(-4px); }
+  to { opacity: 1; transform: translateY(-50%) translateX(0); }
+}
+
+/* =========================================================
+   LOGIN LAYOUT — Centered card
+   ========================================================= */
+.login-layout {
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--color-bg);
+  padding: var(--space-6);
+}
+.login-card {
+  width: 100%;
+  max-width: 440px;
+  text-align: center;
+}
+.login-card__logo {
+  width: 64px;
+  height: 64px;
+  background: var(--color-primary);
+  border-radius: var(--radius-lg);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: 0 auto var(--space-4);
+  color: var(--color-on-primary);
+  font-size: 28px;
+}
+.login-card__title {
+  font-family: var(--font-headline);
+  font-size: var(--text-headline-md);
+  font-weight: 600;
+  color: var(--color-on-surface);
+  margin-bottom: var(--space-1);
+}
+.login-card__subtitle {
+  font-size: var(--text-body-sm);
+  color: var(--color-on-surface-variant);
+  margin-bottom: var(--space-6);
+}
+.login-card__form {
+  background: var(--color-surface);
+  border: 1px solid var(--color-outline-variant);
+  border-radius: var(--radius-xl);
+  padding: var(--space-8);
+  text-align: left;
+}
+.login-card__footer {
+  margin-top: var(--space-6);
+  font-size: var(--text-label-sm);
+  color: var(--color-outline);
+}
+
+/* =========================================================
+   PAGE HEADER — Reusable page title bar
+   ========================================================= */
+.page-header {
+  margin-bottom: var(--space-6);
+}
+.page-header__title {
+  font-family: var(--font-headline);
+  font-size: var(--text-headline-md);
+  font-weight: 600;
+  color: var(--color-on-surface);
+}
+.page-header__subtitle {
+  font-size: var(--text-body-sm);
+  color: var(--color-on-surface-variant);
+  margin-top: var(--space-1);
+}
+.page-header__actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin-top: var(--space-4);
+}
+.page-header--row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--space-4);
+}
+.page-header--row .page-header__actions {
+  margin-top: 0;
+}
+
+/* =========================================================
+   MOBILE-FIRST RESPONSIVE LAYOUTS
+   ========================================================= */
+
+/* --- 2-column layout helper: sidebar + content --- */
+.layout-sidebar {
+  display: grid;
+  grid-template-columns: 280px 1fr;
+  gap: var(--space-6);
+  align-items: start;
+}
+.layout-sidebar-right {
+  display: grid;
+  grid-template-columns: 1fr 320px;
+  gap: var(--space-8);
+  align-items: start;
+}
+.layout-sidebar > aside,
+.layout-sidebar-right > aside,
+.layout-sidebar > .card,
+.layout-sidebar-right > .card {
+  position: sticky;
+  top: 84px;
+  align-self: start;
+}
+
+/* --- Restaurant grid --- */
+.restaurant-grid-3 {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: var(--space-6);
+}
+.restaurant-grid-2 {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: var(--space-6);
+}
+
+/* =========================================================
+   MOBILE RESPONSIVE — Sidebar & Header adjustments
+   ========================================================= */
+@media (max-width: 768px) {
+  /* User header mobile */
+  .user-header {
+    padding: 0 var(--space-4);
+    height: auto;
+    min-height: 56px;
+    flex-wrap: nowrap;
+  }
+  .user-header__logo {
+    font-size: 18px;
+  }
+  .user-header__search {
+    display: none;
+    margin: 0;
+  }
+  .user-header__search.open {
+    display: block;
+    position: absolute;
+    top: 100%;
+    left: 0;
+    right: 0;
+    margin: 0;
+    max-width: none;
+    padding: var(--space-3) var(--space-4);
+    background: var(--color-surface);
+    border-bottom: 1px solid var(--color-outline-variant);
+    z-index: var(--z-sticky);
+  }
+  .user-header__actions {
+    gap: var(--space-1);
+  }
+
+  /* User content */
+  .user-content {
+    padding: var(--space-4) var(--space-margin-mobile);
+    padding-bottom: calc(var(--mobile-nav-height) + 84px);
+    max-width: 100vw !important;
+    width: 100% !important;
+    box-sizing: border-box !important;
+  }
+  .user-mobile-nav {
+    display: block;
+  }
+
+  /* User footer */
+  .user-footer {
+    display: none !important;
+  }
+
+/* Fix Leaflet map z-index so it never overlaps fixed buttons or navigation bars */
+.leaflet-container,
+.leaflet-pane {
+  z-index: 10 !important;
+}
+.leaflet-top, 
+.leaflet-bottom {
+  z-index: 20 !important;
+}
+
+/* Ensure mobile fixed CTA buttons always stay above maps and content */
+.hide-desktop[style*="position:fixed"],
+.hide-desktop[style*="position: fixed"] {
+  z-index: 9999 !important;
+}
+
+  /* Admin sidebar */
+  .admin-sidebar {
+    transform: translateX(-100%);
+  }
+  .admin-sidebar.open {
+    transform: translateX(0);
+    box-shadow: var(--shadow-xl);
+  }
+  .admin-header {
+    margin-left: 0;
+    padding: 0 var(--space-4);
+  }
+  .admin-header__hamburger {
+    display: flex;
+  }
+  .admin-content {
+    margin-left: 0;
+    padding: var(--space-4);
+  }
+
+  /* Layout helpers - stack on mobile */
+  .layout-sidebar {
+    grid-template-columns: 1fr;
+  }
+  .layout-sidebar-right {
+    grid-template-columns: 1fr;
+  }
+  .restaurant-grid-3 {
+    grid-template-columns: 1fr;
+  }
+  .restaurant-grid-2 {
+    grid-template-columns: 1fr;
+  }
+
+  /* Page header */
+  .page-header--row {
+    flex-direction: column;
+    gap: var(--space-3);
+  }
+}
+
+@media (min-width: 769px) {
+  .hide-desktop { display: none !important; }
+}
+
+@media (min-width: 769px) and (max-width: 1024px) {
+  .user-content {
+    padding: var(--space-6) var(--space-6);
+  }
+  .user-footer__grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+  .layout-sidebar {
+    grid-template-columns: 240px 1fr;
+  }
+  .layout-sidebar-right {
+    grid-template-columns: 1fr 280px;
+  }
+  .restaurant-grid-3 {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+/* --- Sidebar Backdrop Overlay (All Viewports) --- */
+.sidebar-overlay {
+  display: none;
+  position: fixed;
+  inset: 0;
+  background: rgba(11, 18, 32, 0.45);
+  backdrop-filter: blur(3px);
+  -webkit-backdrop-filter: blur(3px);
+  z-index: calc(var(--z-fixed, 1000) - 1);
+  opacity: 0;
+  transition: opacity var(--transition-normal) ease;
+}
+.sidebar-overlay.active {
+  display: block;
+  opacity: 1;
+}
+
+/* --- Dropdown Menu --- */
+.dropdown {
+  position: relative;
+}
+.dropdown__menu {
+  position: absolute;
+  top: 100%;
+  right: 0;
+  min-width: 200px;
+  background: var(--color-surface);
+  border: 1px solid var(--color-outline-variant);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-lg);
+  padding: var(--space-2);
+  z-index: var(--z-dropdown);
+  display: none;
+  animation: fadeIn var(--transition-fast) ease;
+}
+.dropdown__menu.open {
+  display: block;
+}
+.dropdown__item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-md);
+  font-size: var(--text-body-sm);
+  color: var(--color-on-surface);
+  cursor: pointer;
+  transition: background var(--transition-fast);
+  width: 100%;
+  text-align: left;
+}
+.dropdown__item:hover {
+  background: var(--color-surface-container-low);
+}
+.dropdown__divider {
+  height: 1px;
+  background: var(--color-surface-container);
+  margin: var(--space-2) 0;
+}
+.dropdown__menu--right {
+  right: 0;
+  left: auto;
+}
+.dropdown__menu--notifications {
+  width: 340px;
+  max-width: 90vw;
+  padding: 0;
+  overflow: hidden;
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-xl, 0 10px 25px -5px rgba(0, 0, 0, 0.15));
+}
+.dropdown-notif-header {
+  padding: 12px 16px;
+  background: var(--color-surface-container-low);
+  border-bottom: 1px solid var(--color-outline-variant);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.dropdown-notif-title {
+  font-weight: 700;
+  font-size: 14px;
+  color: var(--color-on-surface);
+}
+.dropdown-notif-list {
+  max-height: 320px;
+  overflow-y: auto;
+}
+.dropdown-notif-item {
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--color-outline-variant);
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  cursor: pointer;
+  transition: background var(--transition-fast);
+}
+.dropdown-notif-item:last-child {
+  border-bottom: none;
+}
+.dropdown-notif-item:hover {
+  background: var(--color-surface-container);
+}
+.dropdown-notif-item.unread {
+  background: rgba(99, 102, 241, 0.06);
+}
+.dropdown-notif-item__title {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--color-on-surface);
+  line-height: 1.3;
+}
+.dropdown-notif-item__body {
+  font-size: 12px;
+  color: var(--color-outline);
+  margin-top: 2px;
+  line-height: 1.3;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.dropdown-notif-item__time {
+  font-size: 10px;
+  color: var(--color-outline);
+  margin-top: 4px;
+}
+.dropdown-notif-footer {
+  padding: 10px 16px;
+  background: var(--color-surface-container-low);
+  border-top: 1px solid var(--color-outline-variant);
+  text-align: center;
+}
+.dropdown-notif-footer button {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--color-primary);
+  background: transparent;
+  border: none;
+  cursor: pointer;
+}
+.dropdown-notif-footer button:hover {
+  text-decoration: underline;
+}
+
+/* =========================================================
+   S-04 AVAILABILITY LAYOUTS
+   ========================================================= */
+.availability-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  flex-wrap: wrap;
+  width: 100%;
+}
+
+.availability-time-group {
+  display: flex;
+  align-items: center;
+  gap: var(--space-6);
+  flex-wrap: wrap;
+}
+
+.availability-shift-col {
+  flex-shrink: 0;
+  min-width: 140px;
+}
+
+@media (max-width: 768px) {
+  .availability-row {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--space-3);
+  }
+  .availability-time-group {
+    width: 100%;
+    justify-content: space-between;
+    gap: var(--space-3);
+  }
+  .availability-shift-col {
+    min-width: unset;
+    width: 100%;
+  }
+}
+
+/* =========================================================
+   MOBILE BOOKING PROGRESS — Compact on small screens
+   ========================================================= */
+@media (max-width: 480px) {
+  .booking-progress__label {
+    display: none;
+  }
+  .booking-progress__line {
+    width: 24px;
+    margin: 0 var(--space-1);
+  }
+}
+
+/* =========================================================
+   SAFE AREA SUPPORT (iPhone notch / home indicator)
+   ========================================================= */
+@supports (padding-bottom: env(safe-area-inset-bottom)) {
+  .user-mobile-nav {
+    padding-bottom: env(safe-area-inset-bottom);
+    height: calc(var(--mobile-nav-height) + env(safe-area-inset-bottom));
+  }
+  @media (max-width: 768px) {
+    .user-content {
+      padding-bottom: calc(var(--mobile-nav-height) + env(safe-area-inset-bottom) + var(--space-4));
+    }
+  }
+}
+
+/* =========================================================
+   SHOP PORTAL RESPONSIVE SYSTEM (S-01 to S-20)
+   ========================================================= */
+
+/* 1. Shop Main Content Container Responsive Spacing */
+@media (max-width: 992px) {
+  .admin-content,
+  .shop-content,
+  .admin-main,
+  .shop-main {
+    padding: 12px !important;
+    margin-left: 0 !important;
+    width: 100% !important;
+    max-width: 100vw !important;
+    box-sizing: border-box !important;
+    overflow-x: clip !important;
+  }
+}
+
+/* 2. Responsive Table Wrappers for all Shop Tables */
+.table-responsive,
+.table-container,
+.data-table-container,
+.s02-table-container,
+.admin-table-wrapper,
+div[style*="overflow-x:auto"],
+div[style*="overflow-x: auto"] {
+  width: 100% !important;
+  max-width: 100% !important;
+  overflow-x: auto !important;
+  -webkit-overflow-scrolling: touch !important;
+}
+
+@media (max-width: 768px) {
+  table.data-table,
+  table.table,
+  .s02-table,
+  .table-responsive table {
+    min-width: 540px;
+  }
+}
+
+/* 3. Header & Filter Control Row Flex Wrapping */
+@media (max-width: 768px) {
+  .s02-header__top,
+  .s02-controls,
+  .filter-bar,
+  .action-bar-row,
+  .shop-header-row,
+  .page-header-actions {
+    flex-wrap: wrap !important;
+    gap: 10px !important;
+  }
+
+  .s02-controls > div,
+  .s02-controls input,
+  .s02-controls select,
+  .filter-bar input,
+  .filter-bar select {
+    width: 100% !important;
+    max-width: 100% !important;
+  }
+
+  /* S-02 KPI Stat Row Grid on Mobile */
+  .s02-kpi-row {
+    display: grid !important;
+    grid-template-columns: repeat(2, 1fr) !important;
+    gap: 8px !important;
+  }
+  
+  .s02-kpi {
+    min-width: 0 !important;
+    padding: 10px 12px !important;
+  }
+  .s02-kpi__value {
+    font-size: 18px !important;
+  }
+  .s02-kpi__label {
+    font-size: 11px !important;
+  }
+
+  .s02-view-tabs {
+    width: 100% !important;
+    display: flex !important;
+  }
+  .s02-view-tab {
+    flex: 1 !important;
+    text-align: center !important;
+    justify-content: center !important;
+    padding: 6px 8px !important;
+    font-size: 12px !important;
+  }
+}
+
+/* 4. Form Grids & Multi-Column Layout Collapsing on Mobile */
+@media (max-width: 768px) {
+  .form-row-responsive,
+  .form-grid,
+  .form-row,
+  .grid-2,
+  .grid-3,
+  .grid-4,
+  .restaurant-grid-2,
+  .restaurant-grid-3 {
+    grid-template-columns: 1fr !important;
+    gap: 12px !important;
+  }
+
+  /* Inline styled grids on shop & admin screens */
+  div[style*="display: grid"][style*="grid-template-columns: 1fr 1fr"],
+  div[style*="display: grid"][style*="grid-template-columns: 2fr 1fr"],
+  div[style*="display: grid"][style*="grid-template-columns: 1fr 2fr"],
+  div[style*="display: grid"][style*="grid-template-columns:1.2fr 1.2fr 0.8fr"],
+  div[style*="display:grid"][style*="grid-template-columns: 1fr 1fr"],
+  div[style*="display:grid"][style*="grid-template-columns:1fr 1fr"],
+  div[style*="display:grid"][style*="grid-template-columns: 2fr 1fr"],
+  div[style*="display:grid"][style*="grid-template-columns:1.2fr 1.2fr 0.8fr"],
+  div[style*="display:grid"][style*="grid-template-columns: repeat(2"],
+  div[style*="display:grid"][style*="grid-template-columns: repeat(3"],
+  div[style*="display:grid"][style*="grid-template-columns: repeat(4"] {
+    grid-template-columns: 1fr !important;
+    gap: 12px !important;
+  }
+}
+
+/* 5. Modals & Dialog Sizing for Mobile (S-03a, S-03b, S-06, S-08, S-12) */
+@media (max-width: 768px) {
+  .modal-dialog,
+  .modal-content,
+  .s03-modal,
+  .s03b-modal {
+    width: 95vw !important;
+    max-width: 95vw !important;
+    margin: 12px auto !important;
+    padding: 16px !important;
+    max-height: 88vh !important;
+    overflow-y: auto !important;
+    box-sizing: border-box !important;
+  }
+}
+
+/* 6. Horizontally Scrollable Tabs Bar (S-02, S-05, S-10, S-20) */
+.tab-row,
+.tabs,
+.s05-tabs,
+.nav-tabs {
+  display: flex !important;
+  overflow-x: auto !important;
+  -webkit-overflow-scrolling: touch !important;
+  white-space: nowrap !important;
+  padding-bottom: 4px !important;
+  max-width: 100% !important;
+}
+
+/* 7. Specific Screen Mobile Responsive Polish */
+@media (max-width: 480px) {
+  .availability-row {
+    flex-direction: column !important;
+    align-items: flex-start !important;
+  }
+  .availability-time-group {
+    width: 100% !important;
+    flex-direction: column !important;
+    gap: 8px !important;
+  }
+
+  .stepper, .step-indicator {
+    flex-wrap: wrap !important;
+    gap: 6px !important;
+    justify-content: center !important;
+  }
+  .step-item {
+    font-size: 11px !important;
+  }
+
+  .login-card {
+    width: 100% !important;
+    padding: 20px 16px !important;
+  }
+}
+
+/* =========================================================
+   ADMIN PORTAL RESPONSIVE SYSTEM (AD-01 to AD-17)
+   ========================================================= */
+
+/* 1. Admin Main Layout & Sidebar Handling on Mobile/Tablet */
+@media (max-width: 992px) {
+  .admin-layout {
+    display: block !important;
+  }
+  .admin-sidebar {
+    position: fixed !important;
+    top: 0 !important;
+    left: 0 !important;
+    height: 100vh !important;
+    z-index: 99999 !important;
+    transform: translateX(-100%) !important;
+    transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1) !important;
+    width: 260px !important;
+    box-shadow: 4px 0 24px rgba(0, 0, 0, 0.2) !important;
+  }
+  .admin-sidebar.collapsed {
+    width: 260px !important;
+  }
+  .admin-sidebar.collapsed .admin-sidebar__brand-text,
+  .admin-sidebar.collapsed .admin-sidebar__item .nav-label,
+  .admin-sidebar.collapsed .admin-sidebar__section-title span {
+    display: block !important;
+  }
+  .admin-sidebar__collapse-btn {
+    display: none !important;
+  }
+  .admin-sidebar.open {
+    transform: translateX(0) !important;
+  }
+
+  .admin-header {
+    margin-left: 0 !important;
+    padding: 10px 14px !important;
+    width: 100% !important;
+    box-sizing: border-box !important;
+  }
+  .admin-header__hamburger {
+    display: flex !important;
+  }
+  .admin-header__title {
+    font-size: 16px !important;
+  }
+
+  .admin-content,
+  .admin-main,
+  .admin-body {
+    margin-left: 0 !important;
+    padding: 12px !important;
+    width: 100% !important;
+    max-width: 100vw !important;
+    box-sizing: border-box !important;
+    overflow-x: clip !important;
+  }
+}
+
+/* 2. Responsive Tables for all Admin Data Tables */
+.admin-table-wrapper,
+.ad-table-container,
+.ad03-table-container,
+.ad04-table-container,
+.ad08-table-container,
+.ad15-table-container,
+.ad16-table-container {
+  width: 100% !important;
+  max-width: 100% !important;
+  overflow-x: auto !important;
+  -webkit-overflow-scrolling: touch !important;
+  border-radius: var(--radius-lg, 12px);
+  margin-bottom: 16px;
+}
+
+@media (max-width: 992px) {
+  .admin-content table,
+  table.data-table,
+  .ad-table,
+  .ad03-table,
+  .ad08-table,
+  .ad15-table,
+  .ad16-table {
+    min-width: 620px;
+  }
+}
+
+/* 3. Admin KPI Stat Card Grids (AD-01, AD-04, AD-06, AD-12) */
+@media (max-width: 992px) {
+  .ad-kpi-row,
+  .admin-stats-grid,
+  .admin-grid-4,
+  .admin-grid-3 {
+    display: grid !important;
+    grid-template-columns: repeat(2, 1fr) !important;
+    gap: 10px !important;
+  }
+}
+
+@media (max-width: 480px) {
+  .ad-kpi-row,
+  .admin-stats-grid {
+    grid-template-columns: 1fr !important;
+  }
+}
+
+/* 4. Filter Rows & Action Headers Flex Collapsing */
+@media (max-width: 768px) {
+  .admin-page-header,
+  .admin-controls,
+  .ad-filter-bar,
+  .ad02-controls,
+  .ad04-controls,
+  .ad08-controls,
+  .ad16-controls,
+  .admin-actions-row {
+    flex-wrap: wrap !important;
+    flex-direction: column !important;
+    align-items: stretch !important;
+    gap: 10px !important;
+  }
+
+  .admin-controls > div,
+  .admin-controls input,
+  .admin-controls select,
+  .ad-filter-bar input,
+  .ad-filter-bar select,
+  .admin-actions-row button {
+    width: 100% !important;
+    max-width: 100% !important;
+  }
+
+  /* Admin Segment Tabs / Filter Pills */
+  .admin-tabs,
+  .ad-tabs,
+  .ad04-tabs,
+  .ad08-tabs,
+  .ad16-tabs {
+    display: flex !important;
+    width: 100% !important;
+    overflow-x: auto !important;
+    -webkit-overflow-scrolling: touch !important;
+    white-space: nowrap !important;
+    padding-bottom: 4px !important;
+  }
+  
+  .admin-tab-btn,
+  .ad-tab-btn {
+    flex: 1 !important;
+    text-align: center !important;
+    justify-content: center !important;
+    padding: 6px 10px !important;
+    font-size: 12px !important;
+  }
+}
+
+/* 5. Split-View & Master Detail Grids (AD-02, AD-04, AD-15, AD-16) */
+@media (max-width: 992px) {
+  .admin-split-grid,
+  .ad16-split-layout,
+  .master-detail-grid,
+  div[style*="display: grid"][style*="grid-template-columns: 280px 1fr"],
+  div[style*="display: grid"][style*="grid-template-columns: 320px 1fr"],
+  div[style*="display: grid"][style*="grid-template-columns: 1fr 320px"],
+  div[style*="display:grid"][style*="grid-template-columns: 280px 1fr"],
+  div[style*="display:grid"][style*="grid-template-columns: 320px 1fr"] {
+    grid-template-columns: 1fr !important;
+    gap: 16px !important;
+  }
+}
+
+/* 6. Admin Dialogs & Modal Windows (AD-02, AD-03, AD-04, AD-05, AD-15, AD-16) */
+#ad04-owner-drawer,
+div[id^="ad04-"][id$="-modal"],
+div[id^="ad04-"][id$="-drawer"] {
+  padding: 24px;
+}
+.ad04-owner-modal {
+  padding: 28px;
+}
+
+@media (max-width: 768px) {
+  #ad04-owner-drawer,
+  div[id^="ad04-"][id$="-modal"],
+  div[id^="ad04-"][id$="-drawer"] {
+    padding: 8px !important;
+  }
+  .admin-modal,
+  .ad-modal-dialog,
+  .ad-modal-content,
+  .ad04-owner-modal,
+  #ad04-owner-drawer > div,
+  div[id^="ad04-"][id$="-modal"] > div,
+  div[id^="ad04-"][id$="-drawer"] > div {
+    width: 96vw !important;
+    max-width: 96vw !important;
+    margin: 8px auto !important;
+    padding: 16px 14px !important;
+    max-height: 92vh !important;
+    overflow-y: auto !important;
+    box-sizing: border-box !important;
+    border-radius: 14px !important;
+  }
+}
+
+/* 7. Admin Chart Cards & Dashboard Widgets (AD-01, AD-04, AD-12) */
+@media (max-width: 768px) {
+  .admin-chart-card,
+  .admin-widget {
+    width: 100% !important;
+    overflow-x: hidden !important;
+    box-sizing: border-box !important;
+  }
+  .admin-chart-container {
+    width: 100% !important;
+    height: auto !important;
+    min-height: 220px !important;
+  }
+}
+
+/* ============================================================
+   AD-01 — SYSTEM MANAGEMENT DASHBOARD STYLES
+   ============================================================ */
+.ad01-dashboard {
+  max-width: 1600px;
+  margin: 0 auto;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+}
+
+.ad01-dashboard .page-header {
+  margin-bottom: 0;
+}
+
+.ad01-card {
+  border-radius: 12px;
+  border: 1px solid var(--color-outline-variant, #e2e8f0);
+  background: var(--color-surface-container-lowest, #ffffff);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05), 0 1px 2px rgba(0, 0, 0, 0.03);
+  transition: transform var(--transition-fast), box-shadow var(--transition-fast);
+}
+
+.ad01-card:hover {
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.07);
+}
+
+/* KPI Grid */
+.ad01-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: var(--space-5);
+}
+
+.ad01-kpi-card {
+  padding: var(--space-5);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+
+.ad01-kpi-card--highlight {
+  border-color: #fcd34d !important;
+  background: linear-gradient(135deg, rgba(254, 252, 232, 0.85) 0%, rgba(254, 240, 138, 0.35) 100%) !important;
+}
+
+.ad01-kpi-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: var(--space-2);
+}
+
+.ad01-kpi-label {
+  font-size: var(--text-label-sm);
+  font-weight: 600;
+  font-family: var(--font-body);
+  letter-spacing: 0.05em;
+  color: var(--color-on-surface-variant);
+  text-transform: uppercase;
+}
+
+.ad01-kpi-icon {
+  background: rgba(19, 21, 70, 0.06);
+  color: var(--color-primary);
+  padding: 8px;
+  border-radius: var(--radius-lg);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.ad01-kpi-value {
+  font-family: var(--font-headline);
+  font-size: 28px;
+  font-weight: 700;
+  color: var(--color-on-surface);
+  line-height: 1.2;
+}
+
+.ad01-kpi-footer {
+  font-size: var(--text-label-sm);
+  margin-top: var(--space-2);
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+/* Alert Banner */
+.ad01-alert-banner {
+  background: rgba(254, 242, 242, 0.95);
+  border: 1px solid var(--color-error-container, #fecaca);
+  color: var(--color-on-error-container, #991b1b);
+  padding: 16px 20px;
+  border-radius: 12px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
+}
+
+/* Geo Section */
+.ad01-geo-grid {
+  display: grid;
+  grid-template-columns: 1.6fr 1fr;
+  gap: var(--space-5);
+}
+
+.ad01-map-container {
+  height: 280px;
+  border-radius: 12px;
+  overflow: hidden;
+  border: 1px solid var(--color-outline-variant, #e2e8f0);
+  background: var(--color-surface-container-low, #f8fafc);
+  position: relative;
+}
+
+.ad01-map-canvas {
+  width: 100%;
+  height: 100%;
+  z-index: 1;
+}
+
+.ad01-map-tile-fallback {
+  background-color: var(--color-surface-container-low);
+  background-image:
+    linear-gradient(to right, var(--color-outline-variant) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--color-outline-variant) 1px, transparent 1px);
+  background-size: 36px 36px;
+}
+
+.ad01-map-tile-fallback .leaflet-tile-pane {
+  opacity: 0.25;
+}
+
+.ad01-map-status-pill {
+  position: absolute;
+  bottom: 10px;
+  left: 10px;
+  z-index: 500;
+  background: var(--color-surface-container-lowest);
+  padding: 5px 12px;
+  border-radius: 9999px;
+  border: 1px solid var(--color-outline-variant);
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--color-primary);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: calc(100% - 175px);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ad01-map-reset-btn {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  z-index: 500;
+  background: var(--color-surface-container-lowest);
+  color: var(--color-primary);
+  border: 1px solid var(--color-outline-variant);
+  border-radius: 8px;
+  padding: 6px 10px;
+  font-size: 12px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  cursor: pointer;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.08);
+}
+
+.ad01-diag-strip {
+  margin-top: 14px;
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: var(--color-surface-container-low);
+  border: 1px solid var(--color-outline-variant);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.ad01-diag-chips {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.ad01-diag-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 9999px;
+  background: var(--color-success-container);
+  color: var(--color-success);
+  font-size: 12px;
+  font-weight: 600;
+  border: 1px solid var(--color-outline-variant);
+}
+
+.ad01-notif-pagination {
+  padding: 12px 24px;
+  background: var(--color-bg);
+  border-top: 1px solid var(--color-surface-container);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.ad01-region-panel {
+  background: var(--color-surface-container-lowest, #ffffff);
+  border: 1px solid var(--color-outline-variant, #e2e8f0);
+  border-radius: 12px;
+  padding: var(--space-4);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+
+/* Audit Table */
+.ad01-table-wrapper {
+  border-radius: 12px;
+  border: 1px solid var(--color-outline-variant, #e2e8f0);
+  background: var(--color-surface-container-lowest, #ffffff);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
+  overflow: hidden;
+}
+
+.ad01-table-container {
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+/* Pill Tabs (Segmented Control style like Stitch) */
+.ad01-pill-group,
+.ad04-pill-group {
+  display: flex;
+  gap: 3px;
+  background: var(--color-surface-container, #f1f5f9);
+  padding: 3px;
+  border-radius: 10px;
+  border: 1px solid var(--color-outline-variant, #e2e8f0);
+}
+
+.ad01-pill-btn,
+.ad04-pill-btn {
+  font-size: 12px;
+  font-weight: 600;
+  font-family: var(--font-body);
+  border-radius: 7px;
+  padding: 6px 14px;
+  border: none;
+  cursor: pointer;
+  background: transparent;
+  color: var(--color-on-surface-variant, #64748b);
+  transition: all var(--transition-fast);
+  white-space: nowrap;
+}
+
+.ad01-pill-btn:hover,
+.ad04-pill-btn:hover {
+  color: var(--color-on-surface, #0f172a);
+}
+
+.ad01-pill-btn.active,
+.ad04-pill-btn.active {
+  background: var(--color-primary, #0f172a);
+  color: #ffffff;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12);
+}
+
+/* Micro-dot Status Badges (Stitch Style) */
+.ad01-badge-dot {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2.5px 9px;
+  border-radius: 9999px;
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+  flex-shrink: 0;
+  line-height: 1.35;
+}
+
+.ad01-badge-dot::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  display: inline-block;
+  flex-shrink: 0;
+}
+
+.ad01-badge-dot--critical {
+  background: #fef2f2;
+  color: #991b1b;
+  border: 1px solid #fecaca;
+}
+.ad01-badge-dot--critical::before {
+  background: #dc2626;
+}
+
+.ad01-badge-dot--warning {
+  background: #fffbeb;
+  color: #92400e;
+  border: 1px solid #fde68a;
+}
+.ad01-badge-dot--warning::before {
+  background: #d97706;
+}
+
+.ad01-badge-dot--info {
+  background: #f0f9ff;
+  color: #0369a1;
+  border: 1px solid #bae6fd;
+}
+.ad01-badge-dot--info::before {
+  background: #0284c7;
+}
+
+.ad01-badge-dot--success {
+  background: #f0fdf4;
+  color: #166534;
+  border: 1px solid #bbf7d0;
+}
+.ad01-badge-dot--success::before {
+  background: #16a34a;
+}
+
+/* Due Date Pill Badges */
+.ad01-due-pill {
+  font-size: 11px;
+  font-weight: 700;
+  padding: 2.5px 8px;
+  border-radius: 6px;
+  display: inline-flex;
+  align-items: center;
+  white-space: nowrap;
+  flex-shrink: 0;
+  line-height: 1.3;
+}
+
+.ad01-due-pill--overdue {
+  color: #b91c1c;
+  background: #fef2f2;
+  border: 1px solid #fecaca;
+}
+
+.ad01-due-pill--today {
+  color: #92400e;
+  background: #fffbeb;
+  border: 1px solid #fde68a;
+}
+
+.ad01-due-pill--normal {
+  color: #475569;
+  background: #f1f5f9;
+  border: 1px solid #e2e8f0;
+}
+
+/* Map Pulse Animation */
+@keyframes subtle-pulse {
+  0%, 100% { transform: scale(1); opacity: 0.9; }
+  50% { transform: scale(1.15); opacity: 0.4; }
+}
+
+.node-pulse {
+  animation: subtle-pulse 3s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+}
+
+/* Audit Logs Table & Mobile Card List */
+.ad01-table-row {
+  cursor: pointer;
+  transition: background 0.15s ease;
+}
+
+.ad01-table-row:hover {
+  background: rgba(19, 21, 70, 0.03);
+}
+
+.ad01-logs-mobile {
+  display: none;
+}
+
+.ad01-log-card {
+  background: var(--color-surface);
+  border: 1px solid var(--color-outline-variant);
+  border-radius: var(--radius-md);
+  padding: 14px 16px;
+  cursor: pointer;
+  transition: all var(--transition-fast);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.ad01-log-card:hover {
+  background: rgba(19, 21, 70, 0.03);
+  border-color: var(--color-primary);
+  box-shadow: var(--shadow-sm);
+}
+
+/* Responsive Media Queries for AD-01 */
+@media (max-width: 1024px) {
+  .ad01-kpi-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+  .ad01-geo-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 768px) {
+  .ad01-dashboard {
+    padding: 0 !important;
+    gap: 16px !important;
+  }
+
+  /* 1. Compact 2x2 KPI Grid (replaces tall 1-col stack) */
+  .ad01-kpi-grid {
+    grid-template-columns: repeat(2, 1fr) !important;
+    gap: 10px !important;
+  }
+  .ad01-kpi-card {
+    padding: 14px 12px !important;
+  }
+  .ad01-kpi-card h4 {
+    font-size: 19px !important;
+    line-height: 1.2 !important;
+  }
+
+  /* 2. Full-Width Emergency Batch Recovery Action */
+  .ad01-alert-banner {
+    padding: 14px !important;
+    flex-direction: column !important;
+    align-items: stretch !important;
+    gap: 12px !important;
+  }
+  .ad01-alert-banner__actions {
+    display: flex !important;
+    flex-direction: column !important;
+    width: 100% !important;
+    gap: 8px !important;
+  }
+  .ad01-alert-banner__actions button.btn-primary-incident {
+    width: 100% !important;
+    min-height: 44px !important;
+    justify-content: center !important;
+    font-size: 13px !important;
+  }
+  .ad01-alert-banner__actions button.btn-ghost {
+    width: 100% !important;
+    min-height: 38px !important;
+    justify-content: center !important;
+  }
+
+  /* 3. Horizontal Scrollable Filter Chip Row */
+  .ad01-pill-group {
+    display: flex !important;
+    overflow-x: auto !important;
+    flex-wrap: nowrap !important;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    width: 100% !important;
+    max-width: 100% !important;
+    box-sizing: border-box !important;
+    border-radius: 10px !important;
+    padding: 4px 6px !important;
+    gap: 6px !important;
+  }
+  .ad01-pill-group::-webkit-scrollbar {
+    display: none;
+  }
+  .ad01-pill-btn,
+  .ad04-pill-btn {
+    flex-shrink: 0 !important;
+    white-space: nowrap !important;
+    padding: 7px 14px !important;
+    font-size: 12px !important;
+    min-height: 36px !important;
+  }
+
+  .ad04-pill-group,
+  .ad04-view-tabs {
+    width: fit-content !important;
+    max-width: 100% !important;
+  }
+
+  /* 4. Desktop Table Hide & Mobile Card Feed (Option A: Borderless Outer Container) */
+  .ad01-table-desktop {
+    display: none !important;
+  }
+  .ad01-table-wrapper {
+    background: transparent !important;
+    border: none !important;
+    box-shadow: none !important;
+    border-radius: 0 !important;
+    overflow: visible !important;
+    margin-bottom: 0 !important;
+    padding: 0 !important;
+  }
+  .ad01-section-header {
+    padding: 0 0 12px 0 !important;
+    border-bottom: none !important;
+    gap: 10px !important;
+  }
+  .ad01-logs-mobile {
+    display: flex !important;
+    flex-direction: column !important;
+    gap: 10px !important;
+    padding: 0 !important;
+  }
+  .ad01-log-card {
+    background: var(--color-surface, #ffffff) !important;
+    border: 1px solid var(--color-outline-variant, #e2e8f0) !important;
+    border-radius: 12px !important;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04) !important;
+    padding: 14px 14px !important;
+    margin: 0 !important;
+    width: 100% !important;
+    box-sizing: border-box !important;
+  }
+
+  /* 5. Mobile Touch Targets (WCAG 2.5.5 Compliant >=40px) */
+  .ad01-log-card .btn,
+  .ad01-log-card button {
+    min-height: 40px !important;
+    padding: 8px 14px !important;
+    font-size: 12.5px !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+  }
+
+  /* 6. Map Touch Scroll Protection */
+  .ad01-map-container {
+    height: 230px !important;
+    touch-action: pan-y !important;
+  }
+  .ad01-map-status-pill {
+    bottom: 24px !important;
+    left: 10px !important;
+    max-width: calc(100% - 20px) !important;
+  }
+
+  /* 7. Bottom Safe Area Margin */
+  .ad01-dashboard {
+    padding-bottom: calc(var(--space-6, 24px) + env(safe-area-inset-bottom, 0px)) !important;
+  }
+
+  /* 8. Section & Card Padding on Mobile */
+  .ad01-card {
+    padding: 14px 14px !important;
+  }
+  .ad01-controls-row {
+    width: 100% !important;
+    display: flex !important;
+    flex-direction: column !important;
+    align-items: stretch !important;
+    gap: 10px !important;
+  }
+
+  /* 10. Audit Table Footer on Mobile (Option A: Clean standalone footer) */
+  .ad01-table-footer {
+    background: transparent !important;
+    border-top: none !important;
+    padding: 8px 2px !important;
+    flex-direction: column !important;
+    align-items: flex-start !important;
+    gap: 8px !important;
+  }
+  .ad01-table-footer a {
+    align-self: flex-start !important;
+  }
+
+  /* 11. Header Actions (50/50 touch-friendly buttons on mobile) */
+  .ad01-header-actions {
+    width: 100% !important;
+    display: flex !important;
+    gap: 8px !important;
+    margin-top: 10px !important;
+  }
+  .ad01-header-actions button {
+    flex: 1 !important;
+    min-height: 40px !important;
+    justify-content: center !important;
+    font-size: 11.5px !important;
+  }
+
+  /* 12. Modal on Mobile */
+  .ad01-modal-card {
+    padding: 18px 16px !important;
+    max-width: calc(100vw - 24px) !important;
+  }
+  .ad01-modal-actions {
+    flex-direction: column-reverse !important;
+    width: 100% !important;
+    gap: 8px !important;
+  }
+  .ad01-modal-actions button {
+    width: 100% !important;
+    min-height: 42px !important;
+    justify-content: center !important;
+  }
+
+  /* 13. 403 Forbidden Screen on Mobile */
+  .ad01-blocked-container {
+    margin: 16px auto !important;
+    padding: 0 !important;
+  }
+  .ad01-blocked-card {
+    padding: 24px 16px !important;
+  }
+}
+
+@media (max-width: 860px) {
+  /* Compact Icon Badges on Tablet & Mobile to prevent header/breadcrumb crowding */
+  .admin-header__ip-text,
+  .admin-header__2fa-text {
+    display: none !important;
+  }
+  .admin-header__ip-btn,
+  .admin-header__2fa-badge {
+    display: inline-flex !important;
+    padding: 6px 8px !important;
+    font-size: 11px !important;
+    border-radius: 9999px !important;
+    align-items: center;
+    justify-content: center;
+  }
+}
+
+@media (max-width: 640px) {
+  .admin-header {
+    padding: 0 10px !important;
+    gap: 8px !important;
+  }
+  .admin-breadcrumbs .admin-breadcrumb__root .admin-breadcrumb__text,
+  .admin-breadcrumbs .admin-breadcrumb__section,
+  .admin-breadcrumbs .admin-breadcrumb__separator {
+    display: none !important;
+  }
+  .admin-breadcrumbs .admin-breadcrumb__root {
+    padding: 0 !important;
+  }
+  .admin-breadcrumbs .admin-breadcrumb__leaf {
+    font-size: 13.5px !important;
+    max-width: 135px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .admin-header__title {
+    font-size: 14px !important;
+    max-width: 135px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .admin-header__right {
+    gap: 5px !important;
+  }
+}
+
+@media (max-width: 480px) {
+  .admin-header__brand-title {
+    display: none !important;
+  }
+  .ad01-kpi-grid {
+    grid-template-columns: repeat(2, 1fr) !important;
+    gap: 8px !important;
+  }
+  .ad01-kpi-card {
+    padding: 12px 10px !important;
+  }
+  .ad01-kpi-card h4 {
+    font-size: 17px !important;
+  }
+}
+

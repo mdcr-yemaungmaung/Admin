@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>EzBookNow — Admin Console</title>
+  <meta name="description" content="EzBookNow Admin Console — platform governance, shop approval, audit, reports, and master data.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Noto+Sans+Myanmar:wght@400;500;600;700&family=Outfit:wght@400;500;600;700&family=Padauk:wght@400;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700&family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="./css/design-system.css">
+  <link rel="stylesheet" href="./css/layouts.css">
+  <link rel="stylesheet" href="./css/components.css">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" defer></script>
+  <style>
+    .app-loading{display:flex;align-items:center;justify-content:center;min-height:100vh;background:var(--color-bg);}
+    .app-loading .spinner{width:40px;height:40px;border:3px solid var(--color-outline-variant);border-top-color:var(--color-primary);border-radius:50%;animation:spin .8s linear infinite;}
+  </style>
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="stylesheet" href="../shared/css/pwa-install.css?v=2">
+  <script defer src="../shared/js/pwa-install-copy.js?v=2"></script>
+  <script defer src="../shared/js/pwa-install.js?v=2"></script>
+</head>
+<body>
+  <div id="app">
+    <div class="app-loading"><div class="spinner"></div></div>
+  </div>
+
+  <!-- Core Infrastructure -->
+  <script src="../shared/theme/theme-engine.js"></script>
+  <script src="../shared/theme/theme-manager.js"></script>
+  <script src="./registry-data.js"></script>
+  <script src="../shared/theme/storage-map.js"></script>
+  <script src="../shared/js/paths.js"></script>
+  <script src="../shared/js/i18n.js"></script>
+  <script src="../shared/js/mock-data.js"></script>
+  <script src="../shared/js/router.js"></script>
+  <script src="../shared/js/components.js"></script>
+  <script src="../shared/devtools/state-dock.js"></script>
+
+  <!-- Admin Screens (Pkg1: AD-01..AD-07) -->
+  <script src="./js/screens/ad01-dashboard.js"></script>
+  <script src="./js/screens/ad02-login.js"></script>
+  <script src="./js/screens/ad03-operators.js"></script>
+  <script src="./js/screens/ad04-shop-management.js"></script>
+  <script src="./js/screens/ad05-users.js"></script>
+  <script src="./js/screens/ad06-master.js"></script>
+  <script src="./js/screens/ad07-audit-log.js"></script>
+  <!-- Common Password Setting & 2FA Setup (S-02-A per BD §3.21.1) -->
+  <script src="../shop/js/screens/s02a-password-reset.js"></script>
+
+  <!-- Admin Screens (Pkg1の後: AD-51..AD-60) -->
+  <script src="./js/screens/ad51-shop-review.js"></script>
+  <script src="./js/screens/ad52-reports.js"></script>
+  <script src="./js/screens/ad53-coupons.js"></script>
+  <script src="./js/screens/ad54-billing.js"></script>
+  <script src="./js/screens/ad55-announcements.js"></script>
+  <script src="./js/screens/ad56-refunds.js"></script>
+  <script src="./js/screens/ad57-invoices.js"></script>
+  <script src="./js/screens/ad58-ranking.js"></script>
+  <script src="./js/screens/ad59-analytics.js"></script>
+  <script src="./js/screens/ad60-points.js"></script>
+  <script src="../shared/js/screens/appearance.js"></script>
+  <script src="../shared/js/screens/logo-concepts.js"></script>
+  <script src="../shared/js/screens/s10-security.js"></script>
+
+  <!-- Screen Jump (cross-app) & DevTools -->
+  <script src="../shared/devtools/screen-catalog.js?v=20261130-1"></script>
+  <script src="../shared/devtools/screen-jump.js?v=20261130-1"></script>
+
+  <!-- App Bootstrap -->
+  <script src="../shared/js/app.js"></script>
+
+  <script>
+    // Per-app theme init: Admin App uses eza_theme key.
+    (function () {
+      if (typeof ThemeManager !== 'undefined') {
+        ThemeManager.init({ storageKey: 'eza_theme', registryUrl: './registry.json', designDir: 'design-systems/' });
+      }
+      if (typeof ScreenJump !== 'undefined' && typeof ScreenCatalog !== 'undefined') {
+        ScreenJump.init({ app: 'admin', variant: 'default' });
+      }
+      if (!window.location.hash) window.location.hash = '/admin/dashboard';
+      if (typeof StateDock !== 'undefined') {
+        StateDock.init();
+      }
+    })();
+  </script>
+</body>
+</html>

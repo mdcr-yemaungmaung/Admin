@@ -1,0 +1,11 @@
+{
+  "id": "./",
+  "name": "EzBookNow Admin Console",
+  "short_name": "Admin Console",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "icons": [
+    { "src": "../shop/icons/icon.svg", "sizes": "192x192 512x512", "type": "image/svg+xml" }
+  ]
+}

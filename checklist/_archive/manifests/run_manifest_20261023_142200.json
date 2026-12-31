@@ -1,0 +1,44 @@
+{
+  "run_id": "GAP-20261023-142200",
+  "target_variant": "admin",
+  "generated_at": "2026-10-23T14:22:00+06:30",
+  "governance_version": "2.3.0",
+  "scanned_screens": [
+    {
+      "screen_id": "AD-02",
+      "screen_name": "Admin Login",
+      "file": "docs/06_mockup/admin/js/screens/ad10-login.js",
+      "conformance_rate": "81.1%",
+      "alignment_rate": "73.2%",
+      "p0_blockers": 0,
+      "p1_major": 27,
+      "p2_defer": 14,
+      "release_status": "REVIEW_REQUIRED"
+    }
+  ],
+  "source_hashes": {
+    "docs/01_bd/EzBookNow_画面設計書.md": "a896a97dd2e219a1e84e3702bf575c923b9227d2e2f77c51b6736c643ebc72c4",
+    "docs/01_bd/EzBookNow_業務・機能関連設計書.md": "2c9a6cdcabc816c7ec183982f0dc8b77980ca153448a4cab5366c1865cff9f7f",
+    "docs/01_bd/EzBookNow_メッセージ設計書.md": "ff1e65923d2061976e50364c29bdb84d3ecab021fa97fb4df3d510a17a7d9fef",
+    "docs/01_bd/EzBookNow_DB設計書.md": "9347f2a4ad5182b562de4f89fb6596375cb0760d0e5c5b54c209ffadca9512db",
+    "docs/01_bd/EzBookNow_ID再採番対応表.md": "d43c7f07064c39a8f3f1fc3202784f94849498c3ba73821e4c9f52da254a432c"
+  },
+  "evidence_hashes": {
+    "docs/06_mockup/admin/js/screens/ad10-login.js": "65072395615920ab54367e665d874e820a74ce87252ee21891ac04f622f55fe4",
+    "docs/06_mockup/shared/js/i18n.js": "b9cfcd0202002424e6284bb65a3aa7b67b82bf7f829ce50b6121257cdb345d47",
+    "docs/06_mockup/admin/css/components.css": "7c18f2ec7542d62251f6634e03d90028b276e3a5ef7eada98712ea603a4a6a4b",
+    "docs/06_mockup/admin/DESIGN.md": "bfc0109398ead08c2c5107584c2e26032a0c75e82aaa6f24811cb3a72f63ae5c",
+    "docs/06_mockup/shared/js/router.js": "61410461c0c2a6bad0a5d7a150fb5b26ea44e6f08a9e13076127e3b00f56e0ac"
+  },
+  "summary": {
+    "total_active_items": 41,
+    "passed_match": 30,
+    "missing_in_mock": 3,
+    "conflict": 4,
+    "extra_in_mock": 4,
+    "conformance_rate": "81.1%",
+    "alignment_rate": "73.2%",
+    "review_coverage": "0.0%",
+    "release_status": "REVIEW_REQUIRED"
+  }
+}

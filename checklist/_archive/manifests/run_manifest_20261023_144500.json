@@ -1,0 +1,43 @@
+{
+  "run_id": "GAP-20261023-144500",
+  "target_variant": "admin",
+  "generated_at": "2026-10-23T14:45:00+06:30",
+  "governance_version": "2.3.0",
+  "scanned_screens": [
+    {
+      "screen_id": "AD-04",
+      "screen_name": "Shop Registration & Management",
+      "file": "docs/06_mockup/admin/js/screens/ad17-shop-management.js",
+      "conformance_rate": "71.1%",
+      "alignment_rate": "71.1%",
+      "p0_blockers": 0,
+      "p1_major": 28,
+      "p2_defer": 0,
+      "release_status": "REVIEW_REQUIRED"
+    }
+  ],
+  "source_hashes": {
+    "docs/01_bd/EzBookNow_画面設計書.md": "0b5acd24f3bd152c4e9a447e5bcc7c2783725c69d73ccd89cebba00beb929885",
+    "docs/01_bd/EzBookNow_業務・機能関連設計書.md": "a6dda784db82851ccf7074747281aa12c52dd97fbbb381e0a5dff5da1a4cab8b",
+    "docs/01_bd/EzBookNow_DB設計書.md": "dd5f59d774ac28cac64ee67efbd6ef6871b0500b25afb579c7cf1e7aa36d92c1",
+    "docs/01_bd/EzBookNow_メッセージ設計書.md": "0f28c39b969223d064cc49e918edb29d8dbda1ff690bc1b2c14b788cb347e3ed",
+    "docs/01_bd/EzBookNow_メール設計書.md": "2aa02724f5d3bb69f6679076aa1c5d1274ff62f5802fad9c02aa113960bb75c6"
+  },
+  "evidence_hashes": {
+    "docs/06_mockup/admin/js/screens/ad17-shop-management.js": "d7e682100e8945c242697e026ba2f4f43021a5aebc13ad07845af7270c4f02a3",
+    "docs/06_mockup/shared/js/i18n.js": "b9cfcd0202002424e6284bb65a3aa7b67b82bf7f829ce50b6121257cdb345d47",
+    "docs/06_mockup/shared/js/components.js": "82a87151a660a92be3230b8c381c0c3260c0422cff3dfcbf425832a82962eef6",
+    "docs/06_mockup/admin/DESIGN.md": "bfc0109398ead08c2c5107584c2e26032a0c75e82aaa6f24811cb3a72f63ae5c"
+  },
+  "summary": {
+    "total_active_items": 97,
+    "passed_match": 69,
+    "missing_in_mock": 23,
+    "conflict": 5,
+    "extra_in_mock": 0,
+    "conformance_rate": "71.1%",
+    "alignment_rate": "71.1%",
+    "review_coverage": "0.0%",
+    "release_status": "REVIEW_REQUIRED"
+  }
+}

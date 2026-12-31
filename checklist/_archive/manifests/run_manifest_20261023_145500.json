@@ -1,0 +1,43 @@
+{
+  "run_id": "GAP-20261023-145500",
+  "target_variant": "admin",
+  "generated_at": "2026-10-23T14:55:00+06:30",
+  "governance_version": "2.3.0",
+  "scanned_screens": [
+    {
+      "screen_id": "AD-05",
+      "screen_name": "User Management",
+      "file": "docs/06_mockup/admin/js/screens/ad03-users.js",
+      "conformance_rate": "55.1%",
+      "alignment_rate": "53.8%",
+      "p0_blockers": 0,
+      "p1_major": 33,
+      "p2_defer": 4,
+      "release_status": "REVIEW_REQUIRED"
+    }
+  ],
+  "source_hashes": {
+    "docs/01_bd/EzBookNow_画面設計書.md": "0b5acd24f3bd152c4e9a447e5bcc7c2783725c69d73ccd89cebba00beb929885",
+    "docs/01_bd/EzBookNow_業務・機能関連設計書.md": "a6dda784db82851ccf7074747281aa12c52dd97fbbb381e0a5dff5da1a4cab8b",
+    "docs/01_bd/EzBookNow_DB設計書.md": "dd5f59d774ac28cac64ee67efbd6ef6871b0500b25afb579c7cf1e7aa36d92c1",
+    "docs/01_bd/EzBookNow_メッセージ設計書.md": "0f28c39b969223d064cc49e918edb29d8dbda1ff690bc1b2c14b788cb347e3ed",
+    "docs/01_bd/EzBookNow_コード設計書.md": "423a2fbdc89bc2357488f699f50f56179d62643764c9cc196fb2085ffa0815f7"
+  },
+  "evidence_hashes": {
+    "docs/06_mockup/admin/js/screens/ad03-users.js": "58cb138449eb8dff58e02fae9a75c2d9ed7439df9ada95ff3e304897b902acf6",
+    "docs/06_mockup/shared/js/app.js": "82a87151a660a92be3230b8c381c0c3260c0422cff3dfcbf425832a82962eef6",
+    "docs/06_mockup/admin/DESIGN.md": "bfc0109398ead08c2c5107584c2e26032a0c75e82aaa6f24811cb3a72f63ae5c"
+  },
+  "summary": {
+    "total_active_items": 80,
+    "passed_match": 43,
+    "missing_in_mock": 28,
+    "conflict": 7,
+    "extra_in_mock": 2,
+    "conformance_rate": "55.1%",
+    "alignment_rate": "53.8%",
+    "review_coverage": "0.0%",
+    "release_status": "REVIEW_REQUIRED"
+  }
+}
+

@@ -1,0 +1,42 @@
+{
+  "run_id": "GAP-20261023-150300",
+  "target_variant": "admin",
+  "generated_at": "2026-10-23T15:03:00+06:30",
+  "governance_version": "2.3.0",
+  "scanned_screens": [
+    {
+      "screen_id": "AD-06",
+      "screen_name": "Master Data Management",
+      "file": "docs/06_mockup/admin/js/screens/ad16-master.js",
+      "conformance_rate": "77.9%",
+      "alignment_rate": "77.9%",
+      "p0_blockers": 0,
+      "p1_major": 19,
+      "p2_defer": 0,
+      "release_status": "REVIEW_REQUIRED"
+    }
+  ],
+  "source_hashes": {
+    "docs/01_bd/EzBookNow_画面設計書.md": "0b5acd24f3bd152c4e9a447e5bcc7c2783725c69d73ccd89cebba00beb929885",
+    "docs/01_bd/EzBookNow_業務・機能関連設計書.md": "a6dda784db82851ccf7074747281aa12c52dd97fbbb381e0a5dff5da1a4cab8b",
+    "docs/01_bd/EzBookNow_DB設計書.md": "dd5f59d774ac28cac64ee67efbd6ef6871b0500b25afb579c7cf1e7aa36d92c1",
+    "docs/01_bd/EzBookNow_メッセージ設計書.md": "0f28c39b969223d064cc49e918edb29d8dbda1ff690bc1b2c14b788cb347e3ed"
+  },
+  "evidence_hashes": {
+    "docs/06_mockup/admin/js/screens/ad16-master.js": "4884e3544eddd5ad74d834a81d439ff06b17c8117ea04c2e2ad419d5c39e155f",
+    "docs/06_mockup/shared/js/app.js": "82a87151a660a92be3230b8c381c0c3260c0422cff3dfcbf425832a82962eef6",
+    "docs/06_mockup/admin/DESIGN.md": "bfc0109398ead08c2c5107584c2e26032a0c75e82aaa6f24811cb3a72f63ae5c"
+  },
+  "summary": {
+    "total_active_items": 86,
+    "passed_match": 67,
+    "missing_in_mock": 12,
+    "conflict": 7,
+    "extra_in_mock": 0,
+    "conformance_rate": "77.9%",
+    "alignment_rate": "77.9%",
+    "review_coverage": "0.0%",
+    "release_status": "REVIEW_REQUIRED"
+  }
+}
+
